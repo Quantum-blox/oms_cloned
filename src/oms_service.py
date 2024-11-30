@@ -14,6 +14,7 @@ from starlette.requests import Request
 
 import socketio
 from settings import *
+from argparse import ArgumentParser
 
 
 class GUIHandler:
@@ -102,13 +103,24 @@ async def start_server():
     server = uvicorn.Server(config)
     await server.serve()
 
-async def main():
+async def main(is_sim:bool):
     oms_client = OMSClient(Container.algo)
-    await asyncio.gather(start_server(), main_thread(), oms_client.run(), Container.algo.run(), Container.algo.run_postback())       
+    await asyncio.gather(start_server(), main_thread(), oms_client.run(), Container.algo.run(is_simulate=is_sim), Container.algo.run_postback())       
    
-if __name__ == '__main__':
+if __name__ == '__main__':    
+    parser = ArgumentParser()
+    parser.add_argument("-s", "--simulate",  action='store_true', help="enable/disable simulation order packets")
+    args = parser.parse_args()
+    
+    simulate = False
+    if args.simulate:
+        simulate = True
+        print("OMS - Simulation enabled")
+    else:
+        print("OMS - Simulation disabled")
+    
     loop = asyncio.get_event_loop()
-    loop.run_until_complete(main())
+    loop.run_until_complete(main(simulate))
     loop.run_until_complete(stop_main_thread())
     loop.close()   
 
