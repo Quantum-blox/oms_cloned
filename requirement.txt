@@ -1,0 +1,14 @@
+kiteconnect
+selenium
+pyotp
+numpy
+psycopg2
+kafka-python
+schedule
+pandas
+psutil
+websockets
+uvicorn
+fastapi
+python-socketio
+aiohttp

@@ -1,0 +1,39 @@
+2024-08-03 15:26:00.%f: [trade_manager] :  WARN :          __main__.py : 14:            <module>() : str(Parent id = 6559)
+2024-08-03 15:26:00.%f: [trade_manager] :  WARN :  UserTradeManager.py : 56:     subscribe_ticks() : str(Subscribing to tick_data)
+2024-08-03 15:26:00.%f: [trade_manager] : DEBUG :        subscriber.py :  9:           subscribe() : str(topic : tick_data)
+2024-08-03 15:26:00.%f: [trade_manager] : DEBUG :   selector_events.py : 54:            __init__() : str(Using selector: EpollSelector)
+2024-08-03 15:26:00.%f: [trade_manager] : ERROR :      db_connector.py : 52:       execute_query() : str(connection to server on socket "/var/run/postgresql/.s.PGSQL.5432" failed: No such file or directory
+	Is the server running locally and accepting connections on that socket?
+)
+Traceback (most recent call last):
+  File "/home/bala/miniconda3/envs/test/lib/python3.10/site-packages/qb_utilities/model/db_connector.py", line 36, in execute_query
+    conn = DBConnector.get_connection()
+  File "/home/bala/miniconda3/envs/test/lib/python3.10/site-packages/qb_utilities/model/db_connector.py", line 14, in get_connection
+    conn = psycopg2.connect(
+  File "/home/bala/.local/lib/python3.10/site-packages/psycopg2/__init__.py", line 122, in connect
+    conn = _connect(dsn, connection_factory=connection_factory, **kwasync)
+psycopg2.OperationalError: connection to server on socket "/var/run/postgresql/.s.PGSQL.5432" failed: No such file or directory
+	Is the server running locally and accepting connections on that socket?
+
+2024-08-03 15:26:00.%f: [trade_manager] : ERROR : zerodha_credential.py : 34:get_qb_zerodha_credential() : str(local variable 'conn' referenced before assignment)
+Traceback (most recent call last):
+  File "/home/bala/miniconda3/envs/test/lib/python3.10/site-packages/qb_utilities/model/db_connector.py", line 53, in execute_query
+    raise e
+  File "/home/bala/miniconda3/envs/test/lib/python3.10/site-packages/qb_utilities/model/db_connector.py", line 36, in execute_query
+    conn = DBConnector.get_connection()
+  File "/home/bala/miniconda3/envs/test/lib/python3.10/site-packages/qb_utilities/model/db_connector.py", line 14, in get_connection
+    conn = psycopg2.connect(
+  File "/home/bala/.local/lib/python3.10/site-packages/psycopg2/__init__.py", line 122, in connect
+    conn = _connect(dsn, connection_factory=connection_factory, **kwasync)
+psycopg2.OperationalError: connection to server on socket "/var/run/postgresql/.s.PGSQL.5432" failed: No such file or directory
+	Is the server running locally and accepting connections on that socket?
+
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/home/bala/miniconda3/envs/test/lib/python3.10/site-packages/qb_utilities/qb_broker_login/zerodha/zerodha_credential.py", line 24, in get_qb_zerodha_credential
+    records = DBConnector.execute_query(query)
+  File "/home/bala/miniconda3/envs/test/lib/python3.10/site-packages/qb_utilities/model/db_connector.py", line 55, in execute_query
+    if conn is not None:
+UnboundLocalError: local variable 'conn' referenced before assignment
