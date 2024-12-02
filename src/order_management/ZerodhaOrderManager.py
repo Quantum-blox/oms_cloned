@@ -95,8 +95,8 @@ class ZerodhaRequest:
         except KiteException as e:
             logging.error(str(e.code) + " " + e.args[0])
             if self.callback != None:                 
-                self.callback(OrderResponse(self.user, order))
-            raise KiteException(e)
+                self.callback(OrderResponse(self.user, None))
+            # raise KiteException(e)
         
         # PRODUCTION CODE
                 

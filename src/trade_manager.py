@@ -79,7 +79,7 @@ class TradeManager:
         logging.warning('{%s} user subcribed : %s',self.user_name, str(data.__dict__))
         order_message = [self.user, msg]
         self.event_processor.put_message(order_message)
-        self.event_feeder({'account_id' : self.user_name, 'strategy_data' : str(data.__dict__)})
+        self.event_feeder({'account_id' : self.user_name, 'strategy_data' : data.__dict__})
         
 
 ###### WEB-HOOK RECEIVER THREAD ######
