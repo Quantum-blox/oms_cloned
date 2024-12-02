@@ -43,7 +43,7 @@ class OMSClient():
             try:
                 await self.sio.connect(SOCKET_SERVER_URL, socketio_path=SOCKET_IO_PATH, namespaces=OMS_NS)
                 await asyncio.sleep(2)
-                self.gui_handler = GUIHandler(self.algo.event_feeder, sio=self.sio)
+                self.gui_handler = GUIHandler(self.algo.event_feeder_queue, sio=self.sio)
                 asyncio.create_task(self.gui_handler.run())
             except:
                 print('Run QB-Service first')

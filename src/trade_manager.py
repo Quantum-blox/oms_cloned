@@ -40,6 +40,8 @@ class OrderStateUpdateMessage:
         self.msg_type = Message.BROKER_ORDER_UPDATE
         self.data = data
 
+def noop_event_feeder(message):
+    pass
 
 class TradeManager:
 
@@ -53,6 +55,7 @@ class TradeManager:
         self.user_name = self.user.getName()
         self.order_completion_dict = {}
         self.orders_history = {}
+        self.event_feeder = noop_event_feeder
 
     def start(self):
         Subscriber.register_listener(self.handle_messages_from_strategy)
@@ -62,7 +65,8 @@ class TradeManager:
         Subscriber.unregister_listener(self.handle_messages_from_strategy)
         Subscriber.stop()
         
-        # self.tickerMonitor.unregister_listener(self.on_order_state_update)
+    def set_event_feeder(self, event_feeder):
+        self.event_feeder = event_feeder
 
 ###### STRATEGY SUBSCRIBER THREAD ######
     def handle_messages_from_strategy(self, data, *args):
@@ -75,6 +79,8 @@ class TradeManager:
         logging.warning('{%s} user subcribed : %s',self.user_name, str(data.__dict__))
         order_message = [self.user, msg]
         self.event_processor.put_message(order_message)
+        self.event_feeder({'account_id' : self.user_name, 'strategy_data' : str(data.__dict__)})
+        
 
 ###### WEB-HOOK RECEIVER THREAD ######
     def on_order_state_update(self, data):

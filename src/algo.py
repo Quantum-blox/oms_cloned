@@ -19,12 +19,13 @@ log.init_logger('trade_manager')
 
 class Algo:
     def __init__(self):   
-        self.event_feeder = Queue()
+        self.event_feeder_queue = Queue()
         self.event_processor = EventProcessor()
         self.ticker_processor = TickerProcessor()
         self.order_state_monitor = OrderStateMonitor()
         self.user_manager = {}        
         self.alive = False
+        self.running_loop = None
         
         # Fetch all user details from DB        
         self.users = User.get_user_list()
@@ -64,6 +65,7 @@ class Algo:
 
     async def run(self, is_simulate=False):
         self.alive = True        
+        self.running_loop = asyncio.get_running_loop()        
 
         print("01: Current active thread count: ", threading.active_count())
         # STEP 01 - RUN ORDER EVENTS PROCESSOR
@@ -78,7 +80,8 @@ class Algo:
         print("02: Current active thread count: ", threading.active_count())
         # STEP 04 - RUN ALL THE TRADE MANAGER
         for user_session in self.user_manager.values():
-            user_session.getTradeManager().start()            
+            user_session.getTradeManager().set_event_feeder(self.event_feeder)
+            user_session.getTradeManager().start()  
             
         print("05: Current active thread count: ", threading.active_count())        
         # STEP 05 - RUN APP MAIN THREAD TO KEEP THE SYSTEM AWAKE
@@ -87,7 +90,8 @@ class Algo:
             if self.status_counter >= self.status_max:
                 self.status_counter = 0
                 user_connection_status = [{user[0]:user[1].getBrokerSession()} for user in self.user_manager.items()]
-                await self.event_feeder.put(OMS2UIFeed({'OMS_STATUS': 'ALIVE', 'BROKER_STATUS': user_connection_status}))
+                # await self.event_feeder.put(OMS2UIFeed({'OMS_STATUS': 'ALIVE', 'BROKER_STATUS': user_connection_status}))
+                self.event_feeder({'OMS_STATUS': 'ALIVE', 'BROKER_STATUS': user_connection_status})
             self.status_counter += 1
             
             #SIMULATION CODE
@@ -95,7 +99,7 @@ class Algo:
                 log.logger.warn("OMS Simulation packet sent")
                 if self.order_counter >= self.order_max:
                     self.order_counter = 0
-                    await self.event_feeder.put(OMS2UIFeed(self.dummy_update[self.order_list_counter]))
+                    self.event_feeder(self.dummy_update[self.order_list_counter])
                     # await self.orderPostbackHandler(self.dummy_update[self.order_list_counter]) 
                     if self.order_list_counter >= 11:
                         self.order_list_counter = 0
@@ -123,7 +127,8 @@ class Algo:
             await asyncio.sleep(1) 
             if threading.active_count() < 5:
                 break           
-        await self.event_feeder.put(OMS2UIFeed({"oms_status": "stopped"}))
+        # await self.event_feeder.put(OMS2UIFeed({"oms_status": "stopped"}))
+        self.event_feeder({"oms_status": "stopped"})
         log.logger.warn("Algo app is closed!")
         
     async def orderPostbackHandler(self, data, webhook_based=False):
@@ -134,9 +139,13 @@ class Algo:
         if uname in self.user_manager:
             user_session = self.user_manager[uname]
             user_session.getTradeManager().on_order_state_update(data)
-            await self.event_feeder.put(OMS2UIFeed(data))
+            self.event_feeder(data)
             return True
         else:
             logging.warn('user {0} not found!'.format(uname))
-            return False      
-
+            return False
+        
+        
+    def event_feeder(self, data):
+        if self.running_loop.is_running():
+            self.running_loop.create_task(self.event_feeder_queue.put(OMS2UIFeed(data)))
