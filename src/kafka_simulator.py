@@ -1,4 +1,6 @@
 import datetime
+import json
+
 from settings import *
 from random import random
 from qb_utilities.pubsub.publisher import Publisher
@@ -20,10 +22,15 @@ class KafkaSimulator:
             self.publisher.send('ticks_index_spot_future_Socket', indices)
             self.publisher.send('ticks_nifty_optionChain_Socket', option_chain)
             await asyncio.sleep(2)
+
             
     def stop(self):
         self.alive = False 
         
 
-kafka_index_publisher = KafkaSimulator()
-asyncio.run(kafka_index_publisher.run())
+def main():
+    kafka_index_publisher = KafkaSimulator()
+    asyncio.run(kafka_index_publisher.run())
+    
+if __name__ == '__main__':
+    main()
