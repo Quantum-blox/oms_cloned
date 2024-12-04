@@ -267,7 +267,7 @@ class TradeManager:
         limit_price = (trigger_price + limit_range) if direction is Direction.LONG else (
             trigger_price - limit_range)
         logging.warning("limit_price " + str(limit_price))
-        return self.get_rounddown_value_of_tick(limit_price, 0.05)
+        return self.__get_rounddown_value_of_tick(limit_price, 0.05)
 
     def __get_rounddown_value_of_tick(self, price, tick_size):
         if price % tick_size == 0:
