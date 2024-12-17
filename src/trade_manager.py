@@ -162,6 +162,7 @@ class TradeManager:
         oip = OrderInputParams(trade.tradingsymbol)
         oip.trade_id = trade.trade_id
         oip.user = self.user
+        oip.strategy_id = trade.strategy_id
         oip.isFnO = trade.is_futures or trade.is_options
         if oip.isFnO:
             oip.exchange = 'NFO'
@@ -198,18 +199,17 @@ class TradeManager:
             order: Order = response.order
             print('Place order Response Received for order_id: ' +
                   str(order.order_id))
-
-            # ############## BALA - MOVED TO ORDER MANAGER - ASYNC ##############
-            # order:Order = response.order
-            # order.order_status = OrderStatus.CREATED
-            # order.category = OrderCategory.ENTRY_ORDER if order.is_entry_order else OrderCategory.SL_ORDER
-            # order.save()
-            # ############## BALA - MOVED TO ORDER MANAGER - ASYNC ##############
+            
+            self.event_feeder({'ORDER' : order.serialize()})
+            
+            # DB_OPERATION SHOULD BE MOVED TO SEPARATE THREAD
+            order.save()
 
             logging.info(
                 'TradeManager: Execute trade successful for trade %s', order.trade_id)
         else:
             # TODO Sankar: Telegram message, with high priority - RETRY IMPLEMENTATION
+            self.event_feeder({'ORDER_ERROR' : response.message})
             logging.error('Order placing error - KiteException!!!')
 
     def __modify_order(self, trade: Trade, order: Order):
@@ -251,8 +251,10 @@ class TradeManager:
         if response.success:
             order: Order = response.order
             logging.info(f"Modify order successful : {order.order_id}")
+            self.event_feeder({'ORDER' : order.serialize()})
         else:
             logging.error(f"Error in modifying an order : {order.order_id}")
+            self.event_feeder({'ORDER_ERROR' : response.message})            
 
     def __get_limit_price(self, trigger_price, direction, is_fno=True):
 

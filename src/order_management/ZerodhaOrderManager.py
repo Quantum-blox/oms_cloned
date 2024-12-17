@@ -47,22 +47,6 @@ class ZerodhaRequest:
                 
     def __place_order(self, oip: OrderInputParams):
         logging.warning('ZERODHA : Going to place order with params %s', oip)        
-    
-        # DEBUG CODE
-        # time.sleep(5)
-        # import uuid
-        # order = Order(oip)
-        # order.order_id = str(uuid.uuid4())
-        # order.order_place_timestamp = Utils.getEpoch()
-        # order.last_order_update_timestamp = Utils.getEpoch()     
-        # order.order_status = OrderStatus.CREATED
-        # order.category = OrderCategory.ENTRY_ORDER if order.is_entry_order else OrderCategory.SL_ORDER
-        # # order.save()                   
-        # if self.callback != None:                 
-        #     self.callback(OrderResponse(self.user, order))
-        # DEBUG CODE
-
-        # PRODUCTION CODE
         logging.info(f'#### {self.kite_handle} ####')
         try:
             order_id = self.kite_handle.place_order(
@@ -81,24 +65,21 @@ class ZerodhaRequest:
             logging.warning(f'Order placed successfully, order_id = {order_id}')
             order = Order(oip)
             order.order_id = order_id
+            order.strategy_id = oip.strategy_id
             order.order_place_timestamp = Utils.getEpoch()
             order.last_order_update_timestamp = Utils.getEpoch()
             order.order_status = OrderStatus.OPEN
             order.category = OrderCategory.ENTRY_ORDER if order.is_entry_order else OrderCategory.SL_ORDER
-            ################### BALA - THIS CAN BE SEPARATED TO IMPROVE PERFORMANCE ###################
-            order.save()
-            ################### BALA - THIS CAN BE SEPARATED TO IMPROVE PERFORMANCE ###################
 
             if self.callback != None:                 
                 self.callback(OrderResponse(self.user, order))
 
         except KiteException as e:
-            logging.error(str(e.code) + " " + e.args[0])
+            error = str(e.code) + " " + e.args[0]
+            logging.error(error)
             if self.callback != None:                 
-                self.callback(OrderResponse(self.user, None))
+                self.callback(OrderResponse(self.user, msg=error))
             # raise KiteException(e)
-        
-        # PRODUCTION CODE
                 
     def __order_update(self, order_update, orders_history, user_id):
         result = 0        

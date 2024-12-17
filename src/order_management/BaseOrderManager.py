@@ -31,10 +31,11 @@ class BaseOrderManager:
     return direction
   
 class OrderResponse:
-    def __init__(self, user, order=None, result=0):
+    def __init__(self, user, order=None, result=0, msg=''):
       self.user = user
       self.order = order
       self.result = result   
+      self.message = msg
       self.success = True if order!=None else False
       
 class OrderExecutionState:
