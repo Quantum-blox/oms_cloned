@@ -62,9 +62,11 @@ class  OrderStateMonitor:
         try:
             curent_order = Order()
             curent_order.load_from_dict(data)
+            curent_order.user_id = user_session.getId()
             
             if self.live_orders_pool.__contains__(curent_order.order_id):
                 prev_order = self.live_orders_pool[curent_order.order_id].order
+                curent_order.user_id = user_session.getId()
                 curent_order.trade_id = prev_order.trade_id
                 curent_order.strategy_id = prev_order.strategy_id
                 return curent_order, prev_order
