@@ -66,15 +66,14 @@ class ZerodhaRequest:
                 product=self.kite_handle.PRODUCT_MIS,
                 order_type=self.convertToBrokerOrderType(oip.order_type),
                 tag='quantum-blox'
-            )
-            logging.warning(f'Order placed successfully, order_id = {order_id}')
+            )            
             order = Order(oip)
             order.order_id = order_id
-            order.strategy_id = oip.strategy_id
             order.order_place_timestamp = Utils.getEpoch()
             order.last_order_update_timestamp = Utils.getEpoch()
             order.order_status = OrderStatus.OPEN
             order.category = OrderCategory.ENTRY_ORDER if order.is_entry_order else OrderCategory.SL_ORDER
+            logging.warning(f'Order placed successfully, order_id = {order_id}')            
 
             if self.callback != None:                 
                 self.callback(OrderResponse(self.user, order))

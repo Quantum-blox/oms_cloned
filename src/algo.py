@@ -27,12 +27,12 @@ class Algo:
     
     def initialize(self):           
         self.event_feeder_queue = Queue()
-        self.order_handler_queue = Queue(2)
+        self.order_handler_queue = Queue(10)
         self.event_processor = EventProcessor()
         self.ticker_processor = MQReceiver(TOPIC_OPTION_CHAIN, asyncio.get_running_loop())        
         self.user_manager = {}        
         self.alive = False
-        self.running_loop = None
+        self.running_loop = asyncio.get_running_loop()
             
         # Fetch all user details from DB        
         self.users = User.get_user_list()
@@ -41,7 +41,7 @@ class Algo:
         for user in self.users:
             self.user_manager[user.client_id] = UserSession(user, self.event_processor)
             
-        self.order_state_monitor = OrderStateMonitor(self.order_handler_queue, self.ticker_processor.get_queue(), self.user_manager, self.event_feeder)
+        self.order_state_monitor = OrderStateMonitor(self.order_handler_queue, self.ticker_processor.get_queue(), self.user_manager, asyncio.get_running_loop(), self.event_feeder)
                    
         #SIMULATION CODE
         self.status_max = 2
@@ -84,8 +84,7 @@ class Algo:
 
 
     async def run(self, is_simulate=False):
-        self.alive = True        
-        self.running_loop = asyncio.get_running_loop()        
+        self.alive = True   
 
         print("01: Current active thread count: ", threading.active_count())
         # STEP 01 - RUN ORDER EVENTS PROCESSOR
@@ -117,6 +116,7 @@ class Algo:
             if is_simulate: 
                 log.logger.warn("OMS Simulation packet sent")
                 if self.order_counter >= self.order_max:
+                    # await self.orderPostbackHandler(None) # TESTING
                     self.order_counter = 0
                     self.event_feeder({'ORDER' : self.dummy_orders[self.order_list_counter].serialize()})
                     # self.event_feeder(self.dummy_update[self.order_list_counter])
@@ -152,6 +152,8 @@ class Algo:
         log.logger.warn("Algo app is closed!")
         
     async def orderPostbackHandler(self, data, webhook_based=False):
+        # data = {'account_id': 'ZH1892', 'unfilled_quantity': 0, 'checksum': '', 'placed_by': 'ZH1892', 'order_id': '241219201938776', 'exchange_order_id': '1400000203353551', 'parent_order_id': None, 'status': 'OPEN', 'status_message': None, 'status_message_raw': None, 'order_timestamp': '2024-12-19 15:24:39', 'exchange_update_timestamp': '2024-12-19 15:24:39', 'exchange_timestamp': '2024-12-19 15:24:39', 'variety': 'regular', 'exchange': 'NFO', 'tradingsymbol': 'NIFTY24D1923900CE', 'instrument_token': 12127746, 'order_type': 'LIMIT', 'transaction_type': 'BUY', 'validity': 'DAY', 'product': 'MIS', 'quantity': 25, 'disclosed_quantity': 0, 'price': 50, 'trigger_price': 0, 'average_price': 0, 'filled_quantity': 0, 'pending_quantity': 25, 'cancelled_quantity': 0, 'market_protection': 0, 'meta': {}, 'tag': 'quantum-blox', 'tags': ['quantum-blox'], 'guid': '106206XEq7ulVWdwXfr'}       
+        
         if webhook_based:
             uname = data['user_id']
         else:
@@ -169,3 +171,4 @@ class Algo:
     def event_feeder(self, data):
         if self.running_loop.is_running():
             self.running_loop.create_task(self.event_feeder_queue.put(OMS2UIFeed(data)))
+            

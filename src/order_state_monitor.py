@@ -33,7 +33,7 @@ class OrderState(object):
 
 
 class  OrderStateMonitor:
-    def __init__(self, orders_handler_queue, ticker_handler_queue, user_manager, callback):                     
+    def __init__(self, orders_handler_queue, ticker_handler_queue, user_manager, running_loop, callback):                     
         super().__init__()
         self.orders_handler_queue = orders_handler_queue
         self.ticker_handler_queue = ticker_handler_queue
@@ -42,6 +42,7 @@ class  OrderStateMonitor:
         self.callback = callback
         self.orders_history = {}
         self.orders_instrument_token = {}
+        self.running_loop = running_loop
         
         self.build_orders_history()        
        
@@ -62,15 +63,19 @@ class  OrderStateMonitor:
         try:
             curent_order = Order()
             curent_order.load_from_dict(data)
-            curent_order.user_id = user_session.getId()
             
             if self.live_orders_pool.__contains__(curent_order.order_id):
-                prev_order = self.live_orders_pool[curent_order.order_id].order
-                curent_order.user_id = user_session.getId()
+                logging.error(f'build_current_previous_orders order {curent_order.order_id} Found ****** !')
+                prev_order: Order = self.live_orders_pool[curent_order.order_id].order
+                curent_order.user_id = prev_order.user_id
                 curent_order.trade_id = prev_order.trade_id
                 curent_order.strategy_id = prev_order.strategy_id
-                return curent_order, prev_order
-            # else: # SHOULD BE CHECKED
+                return curent_order, prev_order            
+            else: # SHOULD BE CHECKED
+                logging.error(f'build_current_previous_orders order {curent_order.order_id} NOT found!')
+                # RACING CONDITION IMPLEMTNATION GOES HERE - PLEASE CHANGE THE CODE IN ZERODHA PLACE ORDER => ADD Order before receiving OrderId
+                # SELECT BASED ON USER_ID & TRADE_ID
+                # prev_order: Order = self.get_order_tradeid_userid(self, '''TRADE_ID_REQUIRED''', user_session.getId())
             #     self.live_orders_pool.setdefault(curent_order.order_id, OrderState(user_session, curent_order, is_market_order))  #ADD
             #     if not self.orders_instrument_token.__contains__(curent_order.instrument_token):
             #         self.orders_instrument_token.setdefault(curent_order.instrument_token, None)
@@ -88,7 +93,8 @@ class  OrderStateMonitor:
         return None
     
     def put(self, user_session, order, is_market_order):
-        self.orders_handler_queue.put((user_session, order, is_market_order))
+        if self.running_loop.is_running():
+            self.running_loop.create_task(self.orders_handler_queue.put((user_session, order, is_market_order)))  
         
     def update_to_bidask(self, order):
         if self.live_orders_pool.__contains__(order.order_id):
@@ -105,7 +111,7 @@ class  OrderStateMonitor:
             feed = await self.orders_handler_queue.get()
             if feed != None:
                 data = feed
-                print("ORDER DATA : " + str(data))              
+                print("ORDER HANDELER QUEUE EXECUTED **** : " + str(data))              
                 (user_session, order, is_market_order) = data
                 if self.live_orders_pool.__contains__(order.order_id):
                     self.live_orders_pool[order.order_id].update(order, is_market_order) #UPDATE

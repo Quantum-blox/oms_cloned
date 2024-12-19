@@ -18,7 +18,7 @@ class EventProcessor:
                     break                    
                 [user, msg] = message
                 logging.warning(
-                    '{%s} user order being processed : %s', user.getName(), str(msg))
+                    '{%s} user order being processed ', user.getName())
                 user.getTradeManager().handle_order_events(msg)
             except Exception as err:
                 logging.error(

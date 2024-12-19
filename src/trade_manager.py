@@ -136,7 +136,9 @@ class TradeManager:
     def __process_order_update(self, data):        
         current_order, prev_order = self.order_state_monitor.build_current_previous_orders(self.user, data, False)        
         if current_order != None:
-            self.order_manager.process_order_update(prev_order, current_order, self.__order_update_response_handler)  # ASYNC        
+            self.order_manager.process_order_update(prev_order, current_order, self.__order_update_response_handler)  # ASYNC
+        else:
+            logging.info(f'Order_Update not processed for the order ' + data['order_id'])         
 
     def __order_update_response_handler(self, response: OrderResponse):
         if response.success:
@@ -171,10 +173,7 @@ class TradeManager:
     def __place_order(self, trade: Trade, is_entry_order):
         logging.warning('place_order %s' + trade.tradingsymbol)
 
-        oip = OrderInputParams(trade.tradingsymbol)
-        oip.trade_id = trade.trade_id
-        oip.user = self.user
-        oip.strategy_id = trade.strategy_id
+        oip = OrderInputParams(trade.tradingsymbol, self.user.getId(), trade.trade_id, trade.strategy_id)
         oip.isFnO = trade.is_futures or trade.is_options
         if oip.isFnO:
             oip.exchange = 'NFO'
