@@ -10,9 +10,10 @@ import json
 from qb_utilities.users.user import User
 from event_processor import EventProcessor, TickerProcessor
 from user_management.user_session import UserSession
-from state_machine import OrderStateMonitor
+# from state_machine import OrderStateMonitor
 from ws_postback import socket_postback
-from order_store import OrderStore
+from order_state_monitor import OrderStateMonitor
+from mq_receiver import MQReceiver
 
 from qb_utilities.orders.order import Order #TEMP
 
@@ -21,23 +22,26 @@ log.init_logger('trade_manager')
 
 
 class Algo:
-    def __init__(self):   
+    def __init__(self):
+        pass
+    
+    def initialize(self):           
         self.event_feeder_queue = Queue()
+        self.order_handler_queue = Queue(2)
         self.event_processor = EventProcessor()
-        self.ticker_processor = TickerProcessor()
-        self.order_state_monitor = OrderStateMonitor()
+        self.ticker_processor = MQReceiver(TOPIC_OPTION_CHAIN, asyncio.get_running_loop())        
         self.user_manager = {}        
         self.alive = False
         self.running_loop = None
-        
+            
         # Fetch all user details from DB        
         self.users = User.get_user_list()
         
         # feature_id:1: On new user login in web_app, either by admin/super admin, a new user session has to be created.
         for user in self.users:
-            self.user_manager[user.client_id] = UserSession(user, self.event_processor, self.order_state_monitor)
+            self.user_manager[user.client_id] = UserSession(user, self.event_processor)
             
-        self.order_store = OrderStore(None, None, self.event_feeder)
+        self.order_state_monitor = OrderStateMonitor(self.order_handler_queue, self.ticker_processor.get_queue(), self.user_manager, self.event_feeder)
                    
         #SIMULATION CODE
         self.status_max = 2
@@ -88,16 +92,15 @@ class Algo:
         self.event_processor.start()
         
         # # STEP 02 - RUN TICKER DATA PROCESSOR
-        # self.ticker_processor.start()
-        
-         # STEP 03 - ORDER STATE MONITOR PROCESSOR
-        self.order_state_monitor.start()
+        self.ticker_processor.start()        
 
         print("02: Current active thread count: ", threading.active_count())
         # STEP 04 - RUN ALL THE TRADE MANAGER
         for user_session in self.user_manager.values():
-            user_session.getTradeManager().set_event_feeder(self.event_feeder)
-            user_session.getTradeManager().start()  
+            tm = user_session.getTradeManager()
+            tm.set_order_state_monitor(self.order_state_monitor)
+            tm.set_event_feeder(self.event_feeder)
+            tm.start()
             
         print("05: Current active thread count: ", threading.active_count())        
         # STEP 05 - RUN APP MAIN THREAD TO KEEP THE SYSTEM AWAKE
@@ -124,7 +127,7 @@ class Algo:
                         self.order_list_counter += 1
                 self.order_counter += 1     
             #SIMULATION CODE
-            log.logger.warn("OMS wake!")
+            # log.logger.warn("OMS wake!")
             await asyncio.sleep(3)  # 10 secs
         log.logger.warn("OMS Stopped!")   
         

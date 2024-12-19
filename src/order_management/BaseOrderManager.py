@@ -41,8 +41,8 @@ class OrderResponse:
 class OrderExecutionState:
     COMPLETED_ORDER = 'COMPLETED_ORDER'
     PARTIALLY_FILLED = 'PARTIALLY_FILLED'
-    UPDATE_ONLINE_ORDER = "UPDATE_ONLINE_ORDER"
-    UPDATE_OFFLINE_ORDER = "UPDATE_OFFLINE_ORDER"
+    UPDATE_TO_MARKET = "UPDATE_TO_MARKET"
+    UPDATE_TO_BIDASK = "UPDATE_TO_BIDASK"
   
 # class OrderResponse:
 #     def __init__(self, success=False, order=None):

@@ -44,6 +44,11 @@ class ZerodhaRequest:
         self.user = user
         self.callback = callback   
         threading.Thread(target=self.__modify_order, args=params).start()
+        
+    def modifyOrderTempAsync(self, user, params, callback): 
+        self.user = user
+        self.callback = callback   
+        threading.Thread(target=self.__modify_order_temp, args=params).start()
                 
     def __place_order(self, oip: OrderInputParams):
         logging.warning('ZERODHA : Going to place order with params %s', oip)        
@@ -81,99 +86,84 @@ class ZerodhaRequest:
                 self.callback(OrderResponse(self.user, msg=error))
             # raise KiteException(e)
                 
-    def __order_update(self, order_update, orders_history, user_id):
+    def __order_update(self, order_previous:Order, order_current:Order):
         result = 0        
-        logging.warning('Going to UPDATE order with params')  
+        logging.warning('Going to UPDATE order with params')          
+        order_updated = order_previous
         
-        ocr_id = order_update.get('order_id') 
-        if orders_history.__contains__(ocr_id) != None:
-            osp = orders_history[ocr_id]
-            osp_state = osp['status']
-        else:
-            return        
+        try:
+            # #THIS NEEDS TO BE DISCUSSED WITH - HARI
+            # trade: Trade = TradeOrders.get_live_trade_object_from_orderid(ocr_id, user_id)
             
-        ocr = Order.fill(order_update)        
-        ocr_state = ocr['status']
-        
-        #THIS NEEDS TO BE DISCUSSED WITH - HARI
-        trade: Trade = TradeOrders.get_live_trade_object_from_orderid(ocr_id, user_id)        
-       
-        # if self.callback != None:                 
-        #     self.callback(OrderResponse(self.user, order, result))    
-    
-        if trade is not None:
-            logging.info('Received status = ' + ocr_state + ' Previous status = ' + osp_state + " " + str(self.symboltoCMPMap[self.trading_symbol]))
+            if True: #trade is not None:
+                logging.info('Received status = ' + order_current.order_status + ' Previous status = ' + order_previous.order_status) # + " " + str(self.symboltoCMPMap[self.trading_symbol]))
 
-            if osp_state in ZerodhaOrderManager.TERMINAL_STATES:
-                # do nothing
-                logging.info('order state received out of sync for an already ' + osp_state + ' state.')
-                result = OrderExecutionState.COMPLETED_ORDER
+                if order_previous.order_status in ZerodhaOrderManager.TERMINAL_STATES:
+                    # do nothing
+                    logging.info('order state received out of sync for an already ' + order_previous.order_status + ' state.')
+                    result = OrderExecutionState.COMPLETED_ORDER
 
-            elif ocr_state == OrderStatus.TRIGGER_PENDING:
-                if osp_state == ocr_state:
-                    # The current and previous state can be TRIGGER_PENDING when the orders are partially filled.
-                    logging.info('New update to the order ' + str(ocr_id))
-                self.check_for_updates_in_order_status(ocr, osp, True)
-                result = OrderExecutionState.PARTIALLY_FILLED
+                elif order_current.order_status  == OrderStatus.TRIGGER_PENDING:
+                    if order_previous.order_status  == order_current.order_status:
+                        # The current and previous state can be TRIGGER_PENDING when the orders are partially filled.
+                        logging.info('New update to the order ' + str(order_previous.order_id))
+                    order_updated = self.check_for_updates_in_order_status(order_current, order_previous, True)
+                    result = OrderExecutionState.PARTIALLY_FILLED
 
-            elif ocr_state == OrderStatus.OPEN:
+                elif order_current.order_status  == OrderStatus.OPEN:
 
-                if osp_state == OrderStatus.TRIGGER_PENDING or osp_state == OrderStatus.CREATED:
-                    # If current status is OPEN and previous status is TRIGGER_PENDING it denotes that a trigger price
-                    # is hit and the market is changing to the state OPEN. While changing to OPEN it also converts the
-                    # SL_LIMIT order type to LIMIT.
+                    if order_previous.order_status  == OrderStatus.TRIGGER_PENDING or order_previous.order_status  == OrderStatus.CREATED:
+                        # If current status is OPEN and previous status is TRIGGER_PENDING it denotes that a trigger price
+                        # is hit and the market is changing to the state OPEN. While changing to OPEN it also converts the
+                        # SL_LIMIT order type to LIMIT.
 
-                    self.check_for_updates_in_order_status(ocr, osp,  True)
-                    result = OrderExecutionState.UPDATE_OFFLINE_ORDER
+                        order_updated = self.check_for_updates_in_order_status(order_current, order_previous,  True)
+                        result = OrderExecutionState.UPDATE_TO_BIDASK
 
-                elif osp_state == OrderStatus.OPEN:
-                    
-                    # This routine is written with an expectation that when an order in TRIGGER PENDING state is 
-                    # changed to OPEN state, and is not filled even after 
-                    # ZerodhaOrderManager.TRADE_STATE_OPEN_WAITTIME a new limit price is given for the order. 
-                    # At that time status is changed to OPEN. Again if that new limit price is not filled for 
-                    # above said wait time the below routine should execute it in MARKET order.                    
+                    elif order_previous.order_status  == OrderStatus.OPEN:
+                        
+                        # This routine is written with an expectation that when an order in TRIGGER PENDING state is 
+                        # changed to OPEN state, and is not filled even after 
+                        # ZerodhaOrderManager.TRADE_STATE_OPEN_WAITTIME a new limit price is given for the order. 
+                        # At that time status is changed to OPEN. Again if that new limit price is not filled for 
+                        # above said wait time the below routine should execute it in MARKET order.                    
 
-                    self.check_for_updates_in_order_status(ocr, osp,  True)
-                    result = OrderExecutionState.UPDATE_ONLINE_ORDER
+                        order_updated = self.check_for_updates_in_order_status(order_current, order_previous,  True)
+                        result = OrderExecutionState.UPDATE_TO_MARKET
 
-            elif ocr_state ==  OrderStatus.UPDATE:
-                if osp_state == OrderStatus.OPEN:
-                    logging.info(str(self.order_id) + ' Changes in an open order')
-                    self.check_for_updates_in_order_status(ocr, osp,  False)
+                elif order_current.order_status  ==  OrderStatus.UPDATE:
+                    if order_previous.order_status  == OrderStatus.OPEN:
+                        logging.info(str(order_previous.order_id) + ' Changes in an open order')
+                        order_updated = self.check_for_updates_in_order_status(order_current, order_previous,  False)
 
-                elif osp_state == OrderStatus.TRIGGER_PENDING:
-                    logging.info(str(self.order_id) + ' Change in trigger price/change in order type')
+                    elif order_previous.order_status  == OrderStatus.TRIGGER_PENDING:
+                        logging.info(str(order_previous.order_id) + ' Change in trigger price/change in order type')
 
-            elif ocr_state in ZerodhaOrderManager.TERMINAL_STATES:
-                logging.warn('Lifespan of ' + str(self.order_id) + ' is over with the state '+ str(ocr_state))
-                logging.warn('Killing the thread')
-                self.check_for_updates_in_order_status(ocr, osp,  True)
-                orders_history[ocr_id] = ocr
-                return OrderExecutionState.COMPLETED_ORDER
+                elif order_current.order_status in ZerodhaOrderManager.TERMINAL_STATES:
+                    logging.warning('Lifespan of ' + str(order_previous.order_id) + ' is over with the state '+ str(order_current.order_status ))
+                    logging.warning('Killing the thread')
+                    order_updated = self.check_for_updates_in_order_status(order_current, order_previous, True)
+                    result = OrderExecutionState.COMPLETED_ORDER
 
-            # High risk errors, which should not happen often
-            elif ocr_state in ZerodhaOrderManager.EXCHANGE_ERROR_STATES:
-                logging.error('Error thrown at exchange level!!!')
-
-            orders_history[ocr_id] = ocr
-        else:
-            logging.error(f'Error fetching order from db for {self.order_id}!!')
-        
-        if self.callback != None:                 
-            self.callback(OrderResponse(self.user, ocr, result))
-
-        # PRODUCTION CODE
+                # High risk errors, which should not happen often
+                elif order_current.order_status  in ZerodhaOrderManager.EXCHANGE_ERROR_STATES:
+                    logging.error('Error thrown at exchange level!!!')
+            else:
+                logging.error(f'Error fetching order from db for {order_previous.order_id}!!')
+            
+            if self.callback != None:                 
+                self.callback(OrderResponse(self.user, order_updated, result))
+            # PRODUCTION CODE
+            
+        except KiteException as e:
+            error = str(e.code) + " " + e.args[0]
+            logging.error(error)
+            if self.callback != None:                 
+                self.callback(OrderResponse(self.user, msg=error))
 
     def __modify_order(self, order: Order, orderModifyParams: OrderModifyParams):
         logging.warning('Zerodha : Going to modify order with params %s', orderModifyParams)
-        try:           
-            
-            order.last_order_update_timestamp = Utils.getEpoch()
-            ################### BALA - THIS CAN BE SEPARATED TO IMPROVE PERFORMANCE ###################
-            order.save()
-            ################### BALA - THIS CAN BE SEPARATED TO IMPROVE PERFORMANCE ###################
-            
+        try:  
             order_id = self.kite_handle.modify_order(
                 variety=self.kite_handle.VARIETY_REGULAR,
                 order_id=order.order_id,
@@ -182,15 +172,36 @@ class ZerodhaRequest:
                 trigger_price=orderModifyParams.newTriggerPrice if orderModifyParams.newTriggerPrice > 0 else None,
                 order_type=orderModifyParams.newOrderType if orderModifyParams.newOrderType != None else None
             )
-            logging.info('%s Order modified successfully for order_id = %s', self.broker, order_id)
+            logging.info('Order modified successfully for order_id = %s', order_id)
             
             if self.callback != None:                 
                 self.callback(OrderResponse(self.user, order))
         except Exception as e:
-            logging.info('%s Order modify failed: %s', self.broker, str(e))
+            logging.info('Order modify failed: %s', str(e))
             if self.callback != None:                 
-                self.callback(OrderResponse(self.user))
-            raise Exception(str(e))   
+                self.callback(OrderResponse(self.user, msg=str(e)))
+            # raise Exception(str(e))   
+        
+    def __modify_order_temp(self, order: Order):
+        logging.warning('Zerodha : Going to modify order')
+        try:  
+            order_id = self.kite_handle.modify_order(
+                variety=self.kite_handle.VARIETY_REGULAR,
+                order_id=order.order_id,
+                quantity=order.quantity,
+                price=order.price,
+                trigger_price=order.trigger_price,
+                order_type=order.order_type
+            )
+            logging.info('Order modified successfully for order_id = %s', order_id)
+            
+            if self.callback != None:                 
+                self.callback(OrderResponse(self.user, order))
+        except Exception as e:
+            logging.info('Order modify failed: %s', str(e))
+            if self.callback != None:                 
+                self.callback(OrderResponse(self.user, msg=str(e)))
+            # raise Exception(str(e))  
 
     def convertToBrokerProductType(self, product_type):
         if product_type == ProductType.MIS:
@@ -220,18 +231,17 @@ class ZerodhaRequest:
         return None
        
     def check_for_updates_in_order_status(self, order_current, order_previous, state_change):
-
         if order_previous.order_status != order_current.order_status:
             if state_change:
-                logging.warn(str(self.order_id) + ' has changed to ' + order_current.order_status + ' from ' + order_previous.order_status)
-                # order_previous.order_status = order_current.order_status
+                order_previous.order_status = order_current.order_status                
+                logging.warning(str(self.order_id) + ' has changed to ' + order_current.order_status + ' from ' + order_previous.order_status)
 
-        # order_timestamp_str = str(order_current.order_timestamp)
-        # order_timestamp = datetime.datetime.strptime(order_timestamp_str, '%Y-%m-%d %H:%M:%S')
-        # epoch_time = int(order_timestamp.timestamp())
+        order_timestamp_str = str(order_current.order_timestamp)
+        order_timestamp = datetime.datetime.strptime(order_timestamp_str, '%Y-%m-%d %H:%M:%S')
+        epoch_time = int(order_timestamp.timestamp())
 
-        # if order_previous.last_order_update_timestamp != epoch_time:
-        #     order_previous.last_order_update_timestamp = epoch_time
+        if order_previous.last_order_update_timestamp != epoch_time:
+            order_previous.last_order_update_timestamp = epoch_time
 
         # if order_previous.exhange_update_timestamp != order_current.exhange_update_timestamp:
         #     order_previous.exhange_update_timestamp = order_current.exhange_update_timestamp
@@ -240,37 +250,37 @@ class ZerodhaRequest:
         #     order_previous.exchange_timestamp = order_current.exchange_timestamp
 
         if order_previous.order_type != order_current.order_type:
-            logging.warn(str(self.order_id) + ' has changed to ' + str(order_current.order_type) + ' from ' + str(order_previous.order_type))
-            # order_previous.order_type = order_current.order_type
+            logging.warning(str(self.order_id) + ' has changed to ' + str(order_current.order_type) + ' from ' + str(order_previous.order_type))
+            order_previous.order_type = order_current.order_type
 
         if order_previous.quantity != order_current.quantity:
             logging.error(str(self.order_id) + ' has changed the quantity from ' + str(order_current.quantity) + 'to ' + str(order_previous.quantity))
-            # order_previous.quantity = order_current.quantity
+            order_previous.quantity = order_current.quantity
 
         # if order_previous.disclosed_quantity != order_current.disclosed_quantity:
         #     order_previous.disclosed_quantity = order_current.disclosed_quantity
 
         if order_previous.price != order_current.price:
-            logging.warn(str(self.order_id) + ' has changed to the price ' + str(order_current.price) + ' from ' + str(order_previous.price))
-            # order_previous.price = order_current.price
+            logging.warning(str(self.order_id) + ' has changed to the price ' + str(order_current.price) + ' from ' + str(order_previous.price))
+            order_previous.price = order_current.price
 
         if order_previous.trigger_price != order_current.trigger_price:
-            logging.warn(str(self.order_id) + ' has changed to the price ' + str(order_current.trigger_price) + ' from ' + str(order_previous.trigger_price))
-            # order_previous.trigger_price = order_current.trigger_price
+            logging.warning(str(self.order_id) + ' has changed to the price ' + str(order_current.trigger_price) + ' from ' + str(order_previous.trigger_price))
+            order_previous.trigger_price = order_current.trigger_price
 
         if order_previous.filled_quantity != order_current.filled_quantity:
-            logging.warn(str(self.order_id) + ' has changed to the filled_quantity ' + str(order_current.filled_quantity) + ' from ' + str(order_previous.filled_quantity))
-            # order_previous.filled_quantity = order_current.filled_quantity
+            logging.warning(str(self.order_id) + ' has changed to the filled_quantity ' + str(order_current.filled_quantity) + ' from ' + str(order_previous.filled_quantity))
+            order_previous.filled_quantity = order_current.filled_quantity
 
         if order_previous.pending_quantity != order_current.pending_quantity:
-            logging.warn(str(self.order_id) + ' has changed to the pending_quantity ' + str(order_current.pending_quantity) + ' from ' + str(order_previous.pending_quantity))
-            # order_previous.pending_quantity = order_current.pending_quantity
+            logging.warning(str(self.order_id) + ' has changed to the pending_quantity ' + str(order_current.pending_quantity) + ' from ' + str(order_previous.pending_quantity))
+            order_previous.pending_quantity = order_current.pending_quantity
 
         # if order_previous.cancelled_quantity != order_current.cancelled_quantity:
         #     logging.warn(str(self.order_id) + ' has changed to the cancelled_quantity ' + str(order_current.cancelled_quantity) + ' from ' + str(order_previous.cancelled_quantity))
         #     order_previous.cancelled_quantity = order_current.cancelled_quantity
 
-        # order_previous.save()
+        return order_previous
      
 class ZerodhaOrderManager(BaseOrderManager):
     TERMINAL_STATES = {'COMPLETE', 'CANCELLED', 'REJECTED'}
@@ -291,9 +301,13 @@ class ZerodhaOrderManager(BaseOrderManager):
         ZerodhaRequest(self.kite).modifyOrderAsync(self.user, params=[
             order, orderModifyParams,], callback=response_callback)  # Fire & Exit
         
-    def process_order_update(self, order_update, orders_history, user_id, response_callback): 
+    def modifyOrderTemp(self, order: Order, response_callback):
+        ZerodhaRequest(self.kite).modifyOrderTempAsync(self.user, params=[
+            order,], callback=response_callback)  # Fire & Exit
+
+    def process_order_update(self, order_previous: Order, order_current: Order, response_callback): 
         ZerodhaRequest(self.kite).orderUpdateAsync(self.user, params=[
-            order_update, orders_history, user_id,], callback=response_callback)  # Fire & Exit
+            order_previous, order_current,], callback=response_callback)  # Fire & Exit
 
     ############################ THESE NEED TO BE DISCSUSSED #############################################
     def modifyOrderToMarket(self, order: Order):

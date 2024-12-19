@@ -25,6 +25,9 @@ SOCKET_IO_PATH = 'ws/qb-sockets'
 SOCKET_SERVER_URL = f'http://{IP_CONFIG}:{QBSERVICE_PORT_CONFIG}'
 ZERODHA_WEB_SOCKET = 'ws.kite.trade'
 
+TOPIC_INDEX_DATA = 'ticks_index_spot_future_Socket'
+TOPIC_OPTION_CHAIN = 'ticks_nifty_optionChain_Socket'
+
 class UIFeed:
     def __init__(self, data, event=None, ns=UI_NS):
         self.event = event

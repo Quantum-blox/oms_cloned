@@ -15,7 +15,6 @@ from qb_utilities.pubsub.subscriber import subscribe
 from qb_utilities.pubsub.subscriber_oms_strategy import Subscriber
 from qb_utilities.trade.trade import Trade
 from qb_utilities.utils.utils import Utils
-from state_machine import OrderState, OrderStatus
 
 from order_management.BaseOrderManager import OrderResponse, OrderExecutionState
 
@@ -45,11 +44,10 @@ def noop_event_feeder(message):
 
 class TradeManager:
 
-    def __init__(self, user_session, event_processor, order_manager, order_state_monitor):
+    def __init__(self, user_session, event_processor, order_manager):
         self.user = user_session
         self.event_processor = event_processor
         self.order_manager = order_manager
-        self.order_state_monitor = order_state_monitor
 
         self.user_id = self.user.getId()
         self.user_name = self.user.getName()
@@ -67,6 +65,9 @@ class TradeManager:
         
     def set_event_feeder(self, event_feeder):
         self.event_feeder = event_feeder
+        
+    def set_order_state_monitor(self, order_state_monitor):
+        self.order_state_monitor = order_state_monitor
 
 ###### STRATEGY SUBSCRIBER THREAD ######
     def handle_messages_from_strategy(self, data, *args):
@@ -79,7 +80,7 @@ class TradeManager:
         logging.warning('{%s} user subcribed : %s',self.user_name, str(data.__dict__))
         order_message = [self.user, msg]
         self.event_processor.put_message(order_message)
-        self.event_feeder({'account_id' : self.user_name, 'strategy_data' : data.__dict__})
+        # self.event_feeder({'account_id' : self.user_name, 'strategy_data' : data.__dict__})
         
 
 ###### WEB-HOOK RECEIVER THREAD ######
@@ -94,35 +95,35 @@ class TradeManager:
         if msg.msg_type == Msg.NEW_TRADE:
             trade = Trade()
             trade.load_from_dict(msg.trade)
-            logging.warning("New trade received for User : " +
-                            str(self.user_id) + " " + str(trade.trade_id))
+            logging.warning("New trade received for User : " + str(self.user_id) + " " + str(trade.trade_id))
             self.__place_order(trade, True)
 
         elif msg.msg_type == Msg.UPDATE_STOPLOSS:
-            logging.info('Update stop loss request received...' +
-                            str(self.user_id) + " " + str(trade.trade_id))
+            trade = Trade()
+            trade.load_from_dict(msg.trade)
+            logging.info('Update stop loss request received...' +str(self.user_id) + " " + str(trade.trade_id))
 
             if trade is not None:
                 trade_id = trade.trade_id
-                sl_order = Order.get_live_sl_order_by_trade_id(
-                    trade_id, self.user_id)  # DB BOTTLE-NECK - HINDERS THE THREAD PERFORMANCE
-                sl_order.price = trade.stop_loss
-                sl_order.order_type = trade.sl_order_type
-                self.__modify_order(trade, sl_order)
+                sl_order = self.order_state_monitor.get_order_tradeid_userid(trade_id, self.user_id)
+                if sl_order != None:
+                    sl_order.price = trade.stop_loss
+                    sl_order.order_type = trade.sl_order_type
+                    self.__modify_order(trade, sl_order)
             else:
                 logging.error('Error retrieving trade details from db')
 
         elif msg.msg_type == Msg.UPDATE_ENTRY:
+            trade = Trade()
+            trade.load_from_dict(msg.trade)
             logging.info('Update request received for entry order...' +
                             str(self.user_id) + " " + str(trade.trade_id))
 
             if trade != None:
-                # ?????????????????????????????????????????????????????????????????????
-                self.__modify_order(trade, OrderCategory.ENTRY_ORDER)
-                entry_order = Order.get_live_entry_order_by_trade_id(
-                    trade.trade_id, self.user_id)
-                # ?????????????????????????????????????????????????????????????????????
-                self.__modify_order(trade, entry_order)
+                entry_order = self.order_state_monitor.get_order_tradeid_userid(trade.trade_id, self.user_id)
+                if sl_order != None:
+                    entry_order.category = OrderCategory.ENTRY_ORDER
+                    self.__modify_order(trade, entry_order)
             else:
                 logging.error('Error retrieving trade details from db')
 
@@ -132,29 +133,40 @@ class TradeManager:
             # logging.warning(msg.data)
             self.__process_order_update(msg.data)
 
-    def __process_order_update(self, data):
-        self.order_manager.process_order_update(
-            data, self.orders_history, self.user_id, self.__order_update_response_handler)  # ASYNC
+    def __process_order_update(self, data):        
+        current_order, prev_order = self.order_state_monitor.build_current_previous_orders(self.user, data, False)        
+        if current_order != None:
+            self.order_manager.process_order_update(prev_order, current_order, self.__order_update_response_handler)  # ASYNC        
 
     def __order_update_response_handler(self, response: OrderResponse):
         if response.success:
-            order = response.order
+            order:Order = response.order
             print('Update Order Response Received for order_id: ' + str(order.order_id))
             if response.result == OrderExecutionState.COMPLETED_ORDER:
                 logging.info( f'Order execution is complete for the order = {order.order_id}')
+                
+                if order.order_status == OrderStatus.COMPLETE and order.category == OrderCategory.ENTRY_ORDER:
+                    sl_trade = Trade.get_live_trade_object_from_trade_id(order.trade_id) #Should be moved to Memory
+                    logging.info( f'Entry order execution is complete / Now place SL order = {order.order_id}')
+                    self.__place_order(sl_trade, False)                                        
             elif response.result == OrderExecutionState.PARTIALLY_FILLED:
                 logging.info( f'Order is being partially filled for the order = {order.order_id}')
-            elif response.result == OrderExecutionState.UPDATE_OFFLINE_ORDER:
+            elif response.result == OrderExecutionState.UPDATE_TO_BIDASK: # update to bid/ask
                 logging.info(f'Monitoring the order, {order.order_id} for filling it at best bid/ask')
-                self.order_state_monitor.join_order_completion_pool(self.user, order, is_market_order=False)
-            elif response.result == OrderExecutionState.UPDATE_ONLINE_ORDER:
-                logging.info(f'The order is still open')                
-                self.order_state_monitor.join_order_completion_pool(self.user, order, is_market_order=True)
+                self.order_state_monitor.update_to_bidask(order)
+            elif response.result == OrderExecutionState.UPDATE_TO_MARKET: # update to market
+                logging.info(f'The order {order.order_id} is still open')
+                self.order_state_monitor.update_to_market(order)
             else:
                 logging.info(f'Update Order - WORKING OK!!!')
+                
+            self.event_feeder({'ORDER' : order.serialize()})
+            # DB save order updates
+            order.save()
         else:
-            # Add some reference user id #BALA
+            # Add some reference user id
             logging.error(f'Order execution failed')
+            self.event_feeder({'ORDER_ERROR' : response.message})
 
     def __place_order(self, trade: Trade, is_entry_order):
         logging.warning('place_order %s' + trade.tradingsymbol)
@@ -200,6 +212,7 @@ class TradeManager:
             print('Place order Response Received for order_id: ' +
                   str(order.order_id))
             
+            self.order_state_monitor.put(self.user, order, False)
             self.event_feeder({'ORDER' : order.serialize()})
             
             # DB_OPERATION SHOULD BE MOVED TO SEPARATE THREAD
@@ -238,11 +251,6 @@ class TradeManager:
 
         _omp.newQty = int(order.quantity)
 
-        ############## BALA - MOVED TO ORDER MANAGER - ASYNC ##############
-        # order.last_order_update_timestamp = Utils.getEpoch()
-        # order.save()
-        ############## BALA - MOVED TO ORDER MANAGER - ASYNC##############
-
         logging.warning(f'Modifying order.. : {order.order_id}')
         self.order_manager.modifyOrder(
             order, _omp, self.__modify_order_response_handler)  # ASYNC
@@ -250,10 +258,16 @@ class TradeManager:
     def __modify_order_response_handler(self, response: OrderResponse):
         if response.success:
             order: Order = response.order
+            order.last_order_update_timestamp = Utils.getEpoch()
+            
+            self.order_state_monitor.put(self.user, order, False)
+            self.event_feeder({'ORDER' : order.serialize()})            
             logging.info(f"Modify order successful : {order.order_id}")
-            self.event_feeder({'ORDER' : order.serialize()})
+            
+            ####### DB UPDATE #########
+            order.save()
         else:
-            logging.error(f"Error in modifying an order : {order.order_id}")
+            logging.error(f"Error in modifying an order") # : {order.order_id}")
             self.event_feeder({'ORDER_ERROR' : response.message})            
 
     def __get_limit_price(self, trigger_price, direction, is_fno=True):
@@ -283,37 +297,39 @@ class TradeManager:
         else:
             return (price // tick_size) + 1 * tick_size
 
-    def __get_best_bid(self, data, level):
-        return data['buy_depth'][level]['price'], data['buy_depth'][level]['quantity']
 
-    def __get_best_ask(self, data, level):
-        return data['sell_depth'][level]['price'], data['buy_depth'][level]['quantity']
 ###### EVENT-PROCESSOR THREAD ######
 
 ###### ORDER-MONITOR-PROCESSOR THREAD ######
-    def order_waittime_passed(self, order_id, is_market_order):
-        print ('Order waittime Passed : ' + str(order_id))
-        osp = self.orders_history[order_id]        
-        if not osp.status in self.get_order_manager().TERMINAL_STATES:
-            if self.tick_data[osp.trading_symbol] is not None and not is_market_order:
+    def order_waittime_passed(self, order:Order, tick_data, is_market_order):
+        print ('Order waittime passed  for order: ' + str(order.order_id))
+        osp = order
+        if not osp.order_status in self.order_manager.TERMINAL_STATES:  # NEED REFACTOR           
+            if tick_data is not None and not is_market_order:
+                logging.warning('Changing the order_type to LIMIT')
                 if osp.transaction_type == 'BUY':
-                    best_price, qty = self.get_best_bid(self.tick_data[osp.trading_symbol], level=0)
+                    best_price, qty = self.__get_best_bid(tick_data, level=0)
                 elif osp.transaction_type == 'SELL':
-                    best_price, qty = self.get_best_ask(self.tick_data[osp.trading_symbol], level=0)
+                    best_price, qty = self.__get_best_ask(tick_data, level=0)
                 osp.order_type = OrderType.LIMIT
             else:
-                logging.error(f'Error getting tick data for the symbol \
-                                                                {osp.trading_symbol} : {len(self.tick_data)}')
+                logging.warning('Changing the order_type to MARKET')
+                if tick_data is None:
+                    logging.error(f'Error getting tick data for the symbol \
+                                                                    {osp.trading_symbol} : {len(tick_data)}')
                 # TODO: Hari to look into this. Make it market order?
                 best_price = 0.0
                 osp.order_type = OrderType.MARKET
 
             osp.price = best_price
-            logging.warn('New order parameters ' + str(osp.__dict__))
-            # self.get_order_manager().modify_trade(trade, osp)
+            logging.warning('New order parameters ' + str(osp.__dict__))
+            self.order_manager.modifyOrderTemp(osp, self.__modify_order_response_handler)  # ASYNC
+    
+    def __get_best_bid(self, data, level):
+        return data['depth']['buy'][level]['price'], data['depth']['buy'][level]['quantity']
 
-    def order_status_changed(self, order_id, event:OrderStatus):
-        print (f'Order Status Changed {order_id}: {event}') 
+    def __get_best_ask(self, data, level):
+        return data['depth']['sell'][level]['price'], data['depth']['sell'][level]['quantity']     
         
 ###### ORDER-MONITOR-PROCESSOR THREAD ###### 
 

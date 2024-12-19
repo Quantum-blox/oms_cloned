@@ -8,7 +8,7 @@ from qb_utilities.constants.Brokers import Broker
 
 
 class UserSession:
-    def __init__(self, user:User, event_processor, order_state_monitor):
+    def __init__(self, user:User, event_processor):
         
         self.name = user.client_id
         self.broker_config = user.broker      
@@ -28,7 +28,7 @@ class UserSession:
             # Other broker ordermanager code implemented here
             pass
 
-        self.trade_manager = TradeManager(self, event_processor, self.order_manager, order_state_monitor)        
+        self.trade_manager = TradeManager(self, event_processor, self.order_manager)        
 
     def getStrategies(self):
         return self.stratgies_config

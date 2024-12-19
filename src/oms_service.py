@@ -104,8 +104,9 @@ async def start_server():
     await server.serve()
 
 async def main(is_sim:bool):
+    Container.algo.initialize()
     oms_client = OMSClient(Container.algo)
-    await asyncio.gather(start_server(), main_thread(), oms_client.run(), Container.algo.run(is_simulate=is_sim), Container.algo.run_postback())       
+    await asyncio.gather(start_server(), main_thread(), oms_client.run(), Container.algo.run(is_simulate=is_sim), Container.algo.run_postback(), Container.algo.order_state_monitor.run())       
    
 if __name__ == '__main__':    
     parser = ArgumentParser()
