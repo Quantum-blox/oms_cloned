@@ -72,6 +72,7 @@ class ZerodhaRequest:
             order.order_place_timestamp = Utils.getEpoch()
             order.last_order_update_timestamp = Utils.getEpoch()
             order.order_status = OrderStatus.OPEN
+            order.transaction_type = 'BUY'
             order.category = OrderCategory.ENTRY_ORDER if order.is_entry_order else OrderCategory.SL_ORDER
             logging.warning(f'Order placed successfully, order_id = {order_id}')            
 
