@@ -234,7 +234,7 @@ class ZerodhaRequest:
         if order_previous.order_status != order_current.order_status:
             if state_change:
                 order_previous.order_status = order_current.order_status                
-                logging.warning(str(self.order_id) + ' has changed to ' + order_current.order_status + ' from ' + order_previous.order_status)
+                logging.warning(str(order_current.order_id) + ' has changed to ' + order_current.order_status + ' from ' + order_previous.order_status)
 
         order_timestamp_str = str(order_current.order_timestamp)
         order_timestamp = datetime.datetime.strptime(order_timestamp_str, '%Y-%m-%d %H:%M:%S')
@@ -250,30 +250,30 @@ class ZerodhaRequest:
         #     order_previous.exchange_timestamp = order_current.exchange_timestamp
 
         if order_previous.order_type != order_current.order_type:
-            logging.warning(str(self.order_id) + ' has changed to ' + str(order_current.order_type) + ' from ' + str(order_previous.order_type))
+            logging.warning(str(order_current.order_id) + ' has changed to ' + str(order_current.order_type) + ' from ' + str(order_previous.order_type))
             order_previous.order_type = order_current.order_type
 
         if order_previous.quantity != order_current.quantity:
-            logging.error(str(self.order_id) + ' has changed the quantity from ' + str(order_current.quantity) + 'to ' + str(order_previous.quantity))
+            logging.error(str(order_current.order_id) + ' has changed the quantity from ' + str(order_current.quantity) + 'to ' + str(order_previous.quantity))
             order_previous.quantity = order_current.quantity
 
         # if order_previous.disclosed_quantity != order_current.disclosed_quantity:
         #     order_previous.disclosed_quantity = order_current.disclosed_quantity
 
         if order_previous.price != order_current.price:
-            logging.warning(str(self.order_id) + ' has changed to the price ' + str(order_current.price) + ' from ' + str(order_previous.price))
+            logging.warning(str(order_current.order_id) + ' has changed to the price ' + str(order_current.price) + ' from ' + str(order_previous.price))
             order_previous.price = order_current.price
 
         if order_previous.trigger_price != order_current.trigger_price:
-            logging.warning(str(self.order_id) + ' has changed to the price ' + str(order_current.trigger_price) + ' from ' + str(order_previous.trigger_price))
+            logging.warning(str(order_current.order_id) + ' has changed to the price ' + str(order_current.trigger_price) + ' from ' + str(order_previous.trigger_price))
             order_previous.trigger_price = order_current.trigger_price
 
         if order_previous.filled_quantity != order_current.filled_quantity:
-            logging.warning(str(self.order_id) + ' has changed to the filled_quantity ' + str(order_current.filled_quantity) + ' from ' + str(order_previous.filled_quantity))
+            logging.warning(str(order_current.order_id) + ' has changed to the filled_quantity ' + str(order_current.filled_quantity) + ' from ' + str(order_previous.filled_quantity))
             order_previous.filled_quantity = order_current.filled_quantity
 
         if order_previous.pending_quantity != order_current.pending_quantity:
-            logging.warning(str(self.order_id) + ' has changed to the pending_quantity ' + str(order_current.pending_quantity) + ' from ' + str(order_previous.pending_quantity))
+            logging.warning(str(order_current.order_id) + ' has changed to the pending_quantity ' + str(order_current.pending_quantity) + ' from ' + str(order_previous.pending_quantity))
             order_previous.pending_quantity = order_current.pending_quantity
 
         # if order_previous.cancelled_quantity != order_current.cancelled_quantity:
