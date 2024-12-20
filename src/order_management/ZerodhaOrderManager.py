@@ -230,16 +230,16 @@ class ZerodhaRequest:
             return self.kite_handle.TRANSACTION_TYPE_SELL
         return None
        
-    def check_for_updates_in_order_status(self, order_current, order_previous, state_change):
+    def check_for_updates_in_order_status(self, order_current: Order, order_previous: Order, state_change):
         if order_previous.order_status != order_current.order_status:
             if state_change:
-                order_previous.order_status = order_current.order_status                
+                order_previous.order_status = order_current.order_status
                 logging.warning(str(order_current.order_id) + ' has changed to ' + order_current.order_status + ' from ' + order_previous.order_status)
 
         order_timestamp_str = str(order_current.order_timestamp)
         order_timestamp = datetime.datetime.strptime(order_timestamp_str, '%Y-%m-%d %H:%M:%S')
-        epoch_time = int(order_timestamp.timestamp())
-
+        epoch_time = int(order_timestamp.timestamp()) 
+        
         if order_previous.last_order_update_timestamp != epoch_time:
             order_previous.last_order_update_timestamp = epoch_time
 
@@ -248,6 +248,10 @@ class ZerodhaRequest:
 
         # if order_previous.exchange_timestamp != order_current.exchange_timestamp:
         #     order_previous.exchange_timestamp = order_current.exchange_timestamp
+        
+        if order_previous.transaction_type != order_current.transaction_type:
+            logging.warning(str(order_current.order_id) + ' has changed to ' + str(order_current.transaction_type) + ' from ' + str(order_previous.transaction_type))
+            order_previous.transaction_type = order_current.transaction_type
 
         if order_previous.order_type != order_current.order_type:
             logging.warning(str(order_current.order_id) + ' has changed to ' + str(order_current.order_type) + ' from ' + str(order_previous.order_type))
