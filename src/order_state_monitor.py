@@ -6,7 +6,7 @@ from settings import *
 from datetime import datetime
 import logging
 
-TRADE_STATE_OPEN_WAITTIME = 10 #5
+TRADE_STATE_OPEN_WAITTIME = 5
 
 class OrderState(object):
     def __init__(self, user_session, order:Order, is_market_order):
