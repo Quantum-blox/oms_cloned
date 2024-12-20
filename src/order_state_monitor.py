@@ -61,18 +61,16 @@ class  OrderStateMonitor:
         
     def build_current_previous_orders(self, user_session, data, is_market_order):        
         try:
-            curent_order = Order()
-            curent_order.load_from_dict(data)
+            current_order_id = data['order_id']
             
-            if self.live_orders_pool.__contains__(curent_order.order_id):
-                logging.error(f'build_current_previous_orders order {curent_order.order_id} Found ****** !')
-                prev_order: Order = self.live_orders_pool[curent_order.order_id].order
-                curent_order.user_id = prev_order.user_id
-                curent_order.trade_id = prev_order.trade_id
-                curent_order.strategy_id = prev_order.strategy_id
+            if self.live_orders_pool.__contains__(current_order_id):                
+                logging.error(f'build_current_previous_orders order {current_order_id} Found ****** !')
+                prev_order: Order = self.live_orders_pool[current_order_id].order                
+                curent_order = Order()
+                curent_order.load_from_dict(data, prev_order)
                 return curent_order, prev_order            
             else: # SHOULD BE CHECKED
-                logging.error(f'build_current_previous_orders order {curent_order.order_id} NOT found!')
+                logging.error(f'build_current_previous_orders order {current_order_id} NOT found!')
                 # RACING CONDITION IMPLEMTNATION GOES HERE - PLEASE CHANGE THE CODE IN ZERODHA PLACE ORDER => ADD Order before receiving OrderId
                 # SELECT BASED ON USER_ID & TRADE_ID
                 # prev_order: Order = self.get_order_tradeid_userid(self, '''TRADE_ID_REQUIRED''', user_session.getId())

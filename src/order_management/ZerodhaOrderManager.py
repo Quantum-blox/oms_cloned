@@ -70,10 +70,7 @@ class ZerodhaRequest:
             order = Order(oip)
             order.order_id = order_id
             order.order_place_timestamp = Utils.getEpoch()
-            order.last_order_update_timestamp = Utils.getEpoch()
-            order.order_status = OrderStatus.OPEN
-            order.transaction_type = 'BUY'
-            order.category = OrderCategory.ENTRY_ORDER if order.is_entry_order else OrderCategory.SL_ORDER
+            order.last_order_update_timestamp = Utils.getEpoch()          
             logging.warning(f'Order placed successfully, order_id = {order_id}')            
 
             if self.callback != None:                 
@@ -89,7 +86,7 @@ class ZerodhaRequest:
     def __order_update(self, order_previous:Order, order_current:Order):
         result = 0        
         logging.warning('Going to UPDATE order with params')          
-        order_updated = order_previous
+        order_updated = order_current
         
         try:
             # #THIS NEEDS TO BE DISCUSSED WITH - HARI
@@ -233,15 +230,17 @@ class ZerodhaRequest:
     def check_for_updates_in_order_status(self, order_current: Order, order_previous: Order, state_change):
         if order_previous.order_status != order_current.order_status:
             if state_change:
-                order_previous.order_status = order_current.order_status
+                # order_previous.order_status = order_current.order_status
                 logging.warning(str(order_current.order_id) + ' has changed to ' + order_current.order_status + ' from ' + order_previous.order_status)
 
         order_timestamp_str = str(order_current.order_timestamp)
         order_timestamp = datetime.datetime.strptime(order_timestamp_str, '%Y-%m-%d %H:%M:%S')
-        epoch_time = int(order_timestamp.timestamp()) 
+        epoch_time = int(order_timestamp.timestamp())
+                
+        order_current.last_order_update_timestamp = epoch_time
         
-        if order_previous.last_order_update_timestamp != epoch_time:
-            order_previous.last_order_update_timestamp = epoch_time
+        # if order_previous.last_order_update_timestamp != epoch_time:
+        #     order_previous.last_order_update_timestamp = epoch_time
 
         # if order_previous.exhange_update_timestamp != order_current.exhange_update_timestamp:
         #     order_previous.exhange_update_timestamp = order_current.exhange_update_timestamp
@@ -251,40 +250,40 @@ class ZerodhaRequest:
         
         if order_previous.transaction_type != order_current.transaction_type:
             logging.warning(str(order_current.order_id) + ' has changed to ' + str(order_current.transaction_type) + ' from ' + str(order_previous.transaction_type))
-            order_previous.transaction_type = order_current.transaction_type
+            # order_previous.transaction_type = order_current.transaction_type
 
         if order_previous.order_type != order_current.order_type:
             logging.warning(str(order_current.order_id) + ' has changed to ' + str(order_current.order_type) + ' from ' + str(order_previous.order_type))
-            order_previous.order_type = order_current.order_type
+            # order_previous.order_type = order_current.order_type
 
         if order_previous.quantity != order_current.quantity:
             logging.error(str(order_current.order_id) + ' has changed the quantity from ' + str(order_current.quantity) + 'to ' + str(order_previous.quantity))
-            order_previous.quantity = order_current.quantity
+            # order_previous.quantity = order_current.quantity
 
         # if order_previous.disclosed_quantity != order_current.disclosed_quantity:
         #     order_previous.disclosed_quantity = order_current.disclosed_quantity
 
         if order_previous.price != order_current.price:
             logging.warning(str(order_current.order_id) + ' has changed to the price ' + str(order_current.price) + ' from ' + str(order_previous.price))
-            order_previous.price = order_current.price
+            # order_previous.price = order_current.price
 
         if order_previous.trigger_price != order_current.trigger_price:
             logging.warning(str(order_current.order_id) + ' has changed to the price ' + str(order_current.trigger_price) + ' from ' + str(order_previous.trigger_price))
-            order_previous.trigger_price = order_current.trigger_price
+            # order_previous.trigger_price = order_current.trigger_price
 
         if order_previous.filled_quantity != order_current.filled_quantity:
             logging.warning(str(order_current.order_id) + ' has changed to the filled_quantity ' + str(order_current.filled_quantity) + ' from ' + str(order_previous.filled_quantity))
-            order_previous.filled_quantity = order_current.filled_quantity
+            # order_previous.filled_quantity = order_current.filled_quantity
 
         if order_previous.pending_quantity != order_current.pending_quantity:
             logging.warning(str(order_current.order_id) + ' has changed to the pending_quantity ' + str(order_current.pending_quantity) + ' from ' + str(order_previous.pending_quantity))
-            order_previous.pending_quantity = order_current.pending_quantity
+            # order_previous.pending_quantity = order_current.pending_quantity
 
         # if order_previous.cancelled_quantity != order_current.cancelled_quantity:
         #     logging.warn(str(self.order_id) + ' has changed to the cancelled_quantity ' + str(order_current.cancelled_quantity) + ' from ' + str(order_previous.cancelled_quantity))
         #     order_previous.cancelled_quantity = order_current.cancelled_quantity
 
-        return order_previous
+        return order_current
      
 class ZerodhaOrderManager(BaseOrderManager):
     TERMINAL_STATES = {'COMPLETE', 'CANCELLED', 'REJECTED'}
