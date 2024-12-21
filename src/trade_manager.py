@@ -95,42 +95,43 @@ class TradeManager:
         if msg.msg_type == Msg.NEW_TRADE:
             trade = Trade()
             trade.load_from_dict(msg.trade)
+            self.order_state_monitor.add_trade(trade) # Inserting trade into live_store
             logging.warning("New trade received for User : " + str(self.user_id) + " " + str(trade.trade_id))
             self.__place_order(trade, True)
 
         elif msg.msg_type == Msg.UPDATE_STOPLOSS:
             trade = Trade()
             trade.load_from_dict(msg.trade)
+            self.order_state_monitor.update_trade(trade) # Updating trade into live_store
             logging.info('Update stop loss request received...' +str(self.user_id) + " " + str(trade.trade_id))
 
-            if trade is not None:
+            if trade != None:
                 trade_id = trade.trade_id
-                sl_order = self.order_state_monitor.get_order_tradeid_userid(trade_id, self.user_id)
+                sl_order = self.order_state_monitor.get_order(trade_id, OrderCategory.SL_ORDER)
                 if sl_order != None:
                     sl_order.price = trade.stop_loss
                     sl_order.order_type = trade.sl_order_type
                     self.__modify_order(trade, sl_order)
             else:
-                logging.error('Error retrieving trade details from db')
+                logging.error('Error retrieving trade details from live_store')
 
         elif msg.msg_type == Msg.UPDATE_ENTRY:
             trade = Trade()
             trade.load_from_dict(msg.trade)
+            self.order_state_monitor.update_trade(trade) # Updating trade into live_store
             logging.info('Update request received for entry order...' +
                             str(self.user_id) + " " + str(trade.trade_id))
 
             if trade != None:
-                entry_order = self.order_state_monitor.get_order_tradeid_userid(trade.trade_id, self.user_id)
-                if sl_order != None:
-                    entry_order.category = OrderCategory.ENTRY_ORDER
+                entry_order = self.order_state_monitor.get_order(trade.trade_id, OrderCategory.ENTRY_ORDER)
+                if entry_order != None:
                     self.__modify_order(trade, entry_order)
             else:
-                logging.error('Error retrieving trade details from db')
+                logging.error('Error retrieving trade details from live_store')
 
         elif msg.msg_type == Message.BROKER_ORDER_UPDATE:
             logging.info(
                 f'Received new update for the order user {self.user_id}')
-            # logging.warning(msg.data)
             self.__process_order_update(msg.data)
 
     def __process_order_update(self, data):        
@@ -148,9 +149,10 @@ class TradeManager:
                 logging.info( f'Order execution is complete for the order = {order.order_id}')
                 
                 if order.order_status == OrderStatus.COMPLETE and order.category == OrderCategory.ENTRY_ORDER:
-                    sl_trade = Trade.get_live_trade_object_from_trade_id(order.trade_id) #Should be moved to Memory
-                    logging.info( f'Entry order execution is complete / Now place SL order = {order.order_id}')
-                    self.__place_order(sl_trade, False)                                        
+                    sl_trade = self.order_state_monitor.get_trade(order)
+                    if sl_trade != None:
+                        logging.info( f'Entry order execution is complete / Now place SL order = {order.order_id}')
+                        self.__place_order(sl_trade, False)
             elif response.result == OrderExecutionState.PARTIALLY_FILLED:
                 logging.info( f'Order is being partially filled for the order = {order.order_id}')
             elif response.result == OrderExecutionState.UPDATE_TO_BIDASK: # update to bid/ask
