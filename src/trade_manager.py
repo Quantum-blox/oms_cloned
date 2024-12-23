@@ -146,8 +146,8 @@ class TradeManager:
         try:
             if response.success:
                 order:Order = response.order
-                print('Update Order Response Received for order_id: ' + str(order.order_id))
-                if response.result == OrderExecutionState.COMPLETED_ORDER:
+                print('Update Order Response Received for order_id: ' + str(order.order_id))               
+                if response.result == OrderExecutionState.COMPLETED_ORDER:                    
                     logging.info( f'Order execution is complete for the order = {order.order_id}')
                 elif response.result == OrderExecutionState.PARTIALLY_FILLED:
                     logging.info( f'Order is being partially filled for the order = {order.order_id}')
@@ -161,17 +161,15 @@ class TradeManager:
                     logging.info(f'Update Order - WORKING OK!!!')
                     
                 self.event_feeder({'ORDER' : order.serialize()})
-                
-                print('Order_Update_Packet : ' + str(order))
                 # DB save order updates
-                order.save()
-                
-                if response.result == OrderExecutionState.COMPLETED_ORDER:                    
-                    if order.order_status == OrderStatus.COMPLETE and order.category == OrderCategory.ENTRY_ORDER:
-                        sl_trade = self.order_state_monitor.get_trade(order)
-                        if sl_trade != None:
-                            logging.info( f'Entry order execution is complete / Now place SL order = {order.order_id}')
-                            self.__place_order(sl_trade, False)
+                order.save()                
+              
+                if response.result == OrderExecutionState.COMPLETED_ORDER and order.order_status == OrderStatus.COMPLETE and order.category == OrderCategory.ENTRY_ORDER:
+                    logging.info(f'Initiating SL_ORDER placement for order : {order.order_id}') 
+                    sl_trade = self.order_state_monitor.get_trade(order)
+                    if sl_trade != None:
+                        logging.info( f'Entry order execution is complete / Now place SL order = {order.order_id}')
+                        self.__place_order(sl_trade, False)
             else:
                 # Add some reference user id
                 logging.error(f'Order execution failed')
