@@ -142,35 +142,43 @@ class TradeManager:
             logging.info(f'Order_Update not processed for the order ' + data['order_id'])         
 
     def __order_update_response_handler(self, response: OrderResponse):
-        if response.success:
-            order:Order = response.order
-            print('Update Order Response Received for order_id: ' + str(order.order_id))
-            if response.result == OrderExecutionState.COMPLETED_ORDER:
-                logging.info( f'Order execution is complete for the order = {order.order_id}')
+        
+        try:
+            if response.success:
+                order:Order = response.order
+                print('Update Order Response Received for order_id: ' + str(order.order_id))
+                if response.result == OrderExecutionState.COMPLETED_ORDER:
+                    logging.info( f'Order execution is complete for the order = {order.order_id}')
+                elif response.result == OrderExecutionState.PARTIALLY_FILLED:
+                    logging.info( f'Order is being partially filled for the order = {order.order_id}')
+                elif response.result == OrderExecutionState.UPDATE_TO_BIDASK: # update to bid/ask
+                    logging.info(f'Monitoring the order, {order.order_id} for filling it at best bid/ask')
+                    self.order_state_monitor.update_to_bidask(order)
+                elif response.result == OrderExecutionState.UPDATE_TO_MARKET: # update to market
+                    logging.info(f'The order {order.order_id} is still open')
+                    self.order_state_monitor.update_to_market(order)
+                else:
+                    logging.info(f'Update Order - WORKING OK!!!')
+                    
+                self.event_feeder({'ORDER' : order.serialize()})
                 
-                if order.order_status == OrderStatus.COMPLETE and order.category == OrderCategory.ENTRY_ORDER:
-                    sl_trade = self.order_state_monitor.get_trade(order)
-                    if sl_trade != None:
-                        logging.info( f'Entry order execution is complete / Now place SL order = {order.order_id}')
-                        self.__place_order(sl_trade, False)
-            elif response.result == OrderExecutionState.PARTIALLY_FILLED:
-                logging.info( f'Order is being partially filled for the order = {order.order_id}')
-            elif response.result == OrderExecutionState.UPDATE_TO_BIDASK: # update to bid/ask
-                logging.info(f'Monitoring the order, {order.order_id} for filling it at best bid/ask')
-                self.order_state_monitor.update_to_bidask(order)
-            elif response.result == OrderExecutionState.UPDATE_TO_MARKET: # update to market
-                logging.info(f'The order {order.order_id} is still open')
-                self.order_state_monitor.update_to_market(order)
+                print('Order_Update_Packet : ' + str(order))
+                # DB save order updates
+                order.save()
+                
+                if response.result == OrderExecutionState.COMPLETED_ORDER:                    
+                    if order.order_status == OrderStatus.COMPLETE and order.category == OrderCategory.ENTRY_ORDER:
+                        sl_trade = self.order_state_monitor.get_trade(order)
+                        if sl_trade != None:
+                            logging.info( f'Entry order execution is complete / Now place SL order = {order.order_id}')
+                            self.__place_order(sl_trade, False)
             else:
-                logging.info(f'Update Order - WORKING OK!!!')
-                
-            self.event_feeder({'ORDER' : order.serialize()})
-            # DB save order updates
-            order.save()
-        else:
-            # Add some reference user id
-            logging.error(f'Order execution failed')
-            self.event_feeder({'ORDER_ERROR' : response.message})
+                # Add some reference user id
+                logging.error(f'Order execution failed')
+                self.event_feeder({'ORDER_ERROR' : response.message})
+        except Exception as e:
+            logging.error('Order update failed: %s', str(e))
+            self.event_feeder({'ORDER_ERROR' : str(e)})
 
     def __place_order(self, trade: Trade, is_entry_order):
         logging.warning('place_order %s' + trade.tradingsymbol)
@@ -208,23 +216,28 @@ class TradeManager:
             oip, self.__place_order_response_handler)  # ASYNC
 
     def __place_order_response_handler(self, response: OrderResponse):
-        if response.success:
-            order: Order = response.order
-            print('Place order Response Received for order_id: ' +
-                  str(order.order_id))
-            
-            self.order_state_monitor.put(self.user, order, False)
-            self.event_feeder({'ORDER' : order.serialize()})
-            
-            # DB_OPERATION SHOULD BE MOVED TO SEPARATE THREAD
-            order.save()
+        try:
+            if response.success:
+                order: Order = response.order
+                print('Place order Response Received for order_id: ' +
+                    str(order.order_id))
+                
+                self.order_state_monitor.put(self.user, order, False)
+                self.event_feeder({'ORDER' : order.serialize()})
+                
+                print('Order_Placment_Packet: ' + str(order))
+                # DB_OPERATION SHOULD BE MOVED TO SEPARATE THREAD
+                order.save()
 
-            logging.info(
-                'TradeManager: Execute trade successful for trade %s', order.trade_id)
-        else:
-            # TODO Sankar: Telegram message, with high priority - RETRY IMPLEMENTATION
-            self.event_feeder({'ORDER_ERROR' : response.message})
-            logging.error('Order placing error - KiteException!!!')
+                logging.info(
+                    'TradeManager: Execute trade successful for trade %s', order.trade_id)
+            else:
+                # TODO Sankar: Telegram message, with high priority - RETRY IMPLEMENTATION
+                self.event_feeder({'ORDER_ERROR' : response.message})
+                logging.error('Order placing error - KiteException!!!')
+        except Exception as e:
+            logging.error('Order place failed: %s', str(e))
+            self.event_feeder({'ORDER_ERROR' : str(e)})
 
     def __modify_order(self, trade: Trade, order: Order):
         logging.info(
