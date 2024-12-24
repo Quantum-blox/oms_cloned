@@ -54,9 +54,9 @@ class ZerodhaRequest:
         logging.warning('ZERODHA : Going to place order with params %s', oip)        
         logging.info(f'#### {self.kite_handle} ####')
         try:
-            # if oip.order_type == OrderType.SL_LIMIT:
-            #     logging.info(f'#### SL_ORDER_PLACEMENT ********************************************************************')
-            #     oip.trigger_price = 1.0
+            if oip.order_type == OrderType.SL_LIMIT:
+                logging.info(f'#### SL_ORDER_PLACEMENT ********************************************************************')
+                oip.trigger_price = 0.5
             order_id = self.kite_handle.place_order(
                 variety=self.kite_handle.VARIETY_REGULAR,
                 exchange=self.kite_handle.EXCHANGE_NFO, # if oip.isFnO == True else self.kite_handle.EXCHANGE_NSE,
