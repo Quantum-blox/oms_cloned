@@ -327,8 +327,7 @@ class TradeManager:
             else:
                 logging.warning('Changing the order_type to MARKET')
                 if tick_data is None:
-                    logging.error(f'Error getting tick data for the symbol \
-                                                                    {osp.trading_symbol} : {len(tick_data)}')
+                    logging.error(f'Error getting tick data for the symbol {osp.tradingsymbol}')
                 # TODO: Hari to look into this. Make it market order?
                 best_price = 0.0
                 osp.order_type = OrderType.MARKET

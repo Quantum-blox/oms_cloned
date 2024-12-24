@@ -2,6 +2,7 @@ import asyncio
 from qb_utilities.trade.trade import Trade
 from qb_utilities.orders.order import Order
 from qb_utilities.constants.OrderCategory import OrderCategory
+from qb_utilities.constants.OrderStatus import OrderStatus
 from qb_utilities.users.user import User
 from settings import *
 
@@ -20,6 +21,10 @@ class OrderState(object):
         self.enable_check = False
         
     def update(self, updated_order:Order, is_market_order):
+        if updated_order.order_status == OrderStatus.CREATED:
+            logging.warning('Racing condition order update  - so ignore it !!!')
+            return            
+        
         self.order = updated_order
         self.is_market_order = is_market_order
         self.order_timestamp = datetime.now()
@@ -29,6 +34,8 @@ class OrderState(object):
         self.order_timestamp = datetime.now()
    
     def waittime_passed_check(self, tick_data):
+        if tick_data == None:
+            return
         delta = (datetime.now() - self.order_timestamp).total_seconds()
         if delta > TRADE_STATE_OPEN_WAITTIME:
             self.user.getTradeManager().order_waittime_passed(self.order, tick_data[self.order.instrument_token], self.is_market_order)
@@ -83,11 +90,18 @@ class  OrderStateMonitor:
                 logging.error(f'build_current_previous_orders order {current_order_id} NOT found!')
                 # RACING CONDITION IMPLEMTNATION GOES HERE - PLEASE CHANGE THE CODE IN ZERODHA PLACE ORDER => ADD Order before receiving OrderId
                 # SELECT BASED ON USER_ID & TRADE_ID
-                # prev_order: Order = self.get_order_tradeid_userid(self, '''TRADE_ID_REQUIRED''', user_session.getId())
-            #     self.live_orders_pool.setdefault(curent_order.order_id, OrderState(user_session, curent_order, is_market_order))  #ADD
-            #     if not self.orders_instrument_token.__contains__(curent_order.instrument_token):
-            #         self.orders_instrument_token.setdefault(curent_order.instrument_token, None)
-            #     return curent_order, curent_order
+                
+                for tid, trade in self.live_trades_pool.items():
+                    if tid[-20:] == data['tag']:
+                        curent_order = Order()
+                        curent_order.load_from_dict(data)
+                        curent_order.strategy_id = trade.strategy_id
+                        curent_order.trade_id = tid                                                
+                        self.live_orders_pool.setdefault(curent_order.order_id, OrderState(user_session, curent_order, is_market_order))  #ADD
+                        if not self.orders_instrument_token.__contains__(curent_order.instrument_token):
+                            self.orders_instrument_token.setdefault(curent_order.instrument_token, None)
+                            
+                return curent_order, curent_order
         except Exception as e:
             logging.error(f'build_current_previous_orders exception!')
                     
@@ -135,9 +149,11 @@ class  OrderStateMonitor:
                 (user_session, order, is_market_order) = data
                 if self.live_orders_pool.__contains__(order.order_id):
                     self.live_orders_pool[order.order_id].update(order, is_market_order) #UPDATE
+                    if not self.orders_instrument_token.__contains__(order.instrument_token) and order.instrument_token != 'None' and order.instrument_token != None:
+                        self.orders_instrument_token.setdefault(order.instrument_token, None) 
                 else:
                     self.live_orders_pool.setdefault(order.order_id, OrderState(user_session, order, is_market_order))  #ADD
-                    if not self.orders_instrument_token.__contains__(order.instrument_token):
+                    if not self.orders_instrument_token.__contains__(order.instrument_token) and order.instrument_token != 'None' and order.instrument_token != None:
                         self.orders_instrument_token.setdefault(order.instrument_token, None) 
                             
                     
