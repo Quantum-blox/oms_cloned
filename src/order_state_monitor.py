@@ -105,7 +105,10 @@ class  OrderStateMonitor:
         except Exception as e:
             logging.error(f'build_current_previous_orders exception!')
                     
-        return None, None        
+        return None, None   
+    
+    def is_order_exist(self, order:Order):
+        return self.live_orders_pool.__contains__(order.order_id)
     
     def get_order(self, trade_id, category:OrderCategory):
         for id, order_state in self.live_orders_pool.items():           

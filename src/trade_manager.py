@@ -220,12 +220,15 @@ class TradeManager:
                 print('Place order Response Received for order_id: ' +
                     str(order.order_id))
                 
-                self.order_state_monitor.put(self.user, order, False)
-                self.event_feeder({'ORDER' : order.serialize()})
-                
-                print('Order_Placment_Packet: ' + str(order))
-                # DB_OPERATION SHOULD BE MOVED TO SEPARATE THREAD
-                order.save()
+                if self.order_state_monitor.is_order_exist(order) and order.order_status == OrderStatus.CREATED:
+                    logging.info('Order Already exist :  %s', order.order_id)
+                else:
+                    self.order_state_monitor.put(self.user, order, False)
+                    self.event_feeder({'ORDER' : order.serialize()})
+                    
+                    print('Order_Placment_Packet: ' + str(order))
+                    # DB_OPERATION SHOULD BE MOVED TO SEPARATE THREAD
+                    order.save()
 
                 logging.info(
                     'TradeManager: Execute trade successful for trade %s', order.trade_id)
