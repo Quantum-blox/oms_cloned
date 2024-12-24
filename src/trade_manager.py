@@ -273,14 +273,14 @@ class TradeManager:
     def __modify_order_response_handler(self, response: OrderResponse):
         if response.success:
             order: Order = response.order
-            order.last_order_update_timestamp = Utils.getEpoch()
+            # order.last_order_update_timestamp = Utils.getEpoch()
             
-            self.order_state_monitor.put(self.user, order, False)
+            # self.order_state_monitor.put(self.user, order, False)
             self.event_feeder({'ORDER' : order.serialize()})            
             logging.info(f"Modify order successful : {order.order_id}")
             
-            ####### DB UPDATE #########
-            order.save()
+            # ####### DB UPDATE #########
+            # order.save()
         else:
             logging.error(f"Error in modifying an order") # : {order.order_id}")
             self.event_feeder({'ORDER_ERROR' : response.message})            
