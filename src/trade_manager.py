@@ -334,7 +334,7 @@ class TradeManager:
                 osp.order_type = OrderType.MARKET
 
             osp.price = best_price            
-            logging.warning('****** MODIFY ORDER CALL ******: New order parameters : ' + str(osp.__dict__))            
+            logging.warning('****** MODIFY ORDER CALL ******') #: New order parameters : ' + str(osp.__dict__))            
             # self.order_manager.modifyOrderTemp(osp, self.__modify_order_response_handler)  # ASYNC
     
     def __get_best_bid(self, data, level):

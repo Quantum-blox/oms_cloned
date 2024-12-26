@@ -89,7 +89,7 @@ class ZerodhaRequest:
     def __order_update(self, order_previous:Order, order_current:Order):
         result = 0        
         logging.warning('Going to UPDATE order with params')          
-        order_updated = order_current
+        order_updated = order_previous
         
         try:
             # #THIS NEEDS TO BE DISCUSSED WITH - HARI
