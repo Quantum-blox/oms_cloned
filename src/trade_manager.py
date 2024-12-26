@@ -222,11 +222,12 @@ class TradeManager:
                 
                 if self.order_state_monitor.is_order_exist(order) and order.order_status == OrderStatus.CREATED:
                     logging.info('Order Already exist :  %s', order.order_id)
+                    self.event_feeder({'ORDER' : order.serialize()})
                 else:
                     self.order_state_monitor.put(self.user, order, False)
                     self.event_feeder({'ORDER' : order.serialize()})
                     
-                    print('Order_Placment_Packet: ' + str(order))
+                    # print('Order_Placment_Packet: ' + str(order))
                     # DB_OPERATION SHOULD BE MOVED TO SEPARATE THREAD
                     order.save()
 
