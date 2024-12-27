@@ -101,7 +101,7 @@ class  OrderStateMonitor:
                         if not self.orders_instrument_token.__contains__(curent_order.instrument_token):
                             self.orders_instrument_token.setdefault(curent_order.instrument_token, None)
                             
-                return curent_order, curent_order
+                return curent_order, None
         except Exception as e:
             logging.error(f'build_current_previous_orders exception!')
                     

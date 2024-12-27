@@ -56,7 +56,7 @@ class ZerodhaRequest:
         try:
             if oip.order_type == OrderType.SL_LIMIT:
                 logging.info(f'#### SL_ORDER_PLACEMENT ********************************************************************')
-                # oip.trigger_price = 0.5
+                oip.trigger_price = 1.0
             order_id = self.kite_handle.place_order(
                 variety=self.kite_handle.VARIETY_REGULAR,
                 exchange=self.kite_handle.EXCHANGE_NFO, # if oip.isFnO == True else self.kite_handle.EXCHANGE_NSE,
@@ -88,9 +88,16 @@ class ZerodhaRequest:
                 
     def __order_update(self, order_previous:Order, order_current:Order):
         result = 0        
-        logging.warning('Going to UPDATE order with params')          
-        order_updated = order_previous
+        logging.warning('Going to UPDATE order with params')
         
+        if order_current.order_status  == OrderStatus.OPEN:
+            logging.warning(f'Order ID {order_current.order_id} OPEN ******************************************************************************************************')
+        
+        if order_previous != None:
+            order_updated = order_previous
+        else:
+            order_updated = order_current    
+            
         try:
             # #THIS NEEDS TO BE DISCUSSED WITH - HARI
             # trade: Trade = TradeOrders.get_live_trade_object_from_orderid(ocr_id, user_id)
