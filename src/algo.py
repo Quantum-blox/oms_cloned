@@ -28,6 +28,7 @@ class Algo:
     def initialize(self):           
         self.event_feeder_queue = Queue()
         self.order_handler_queue = Queue(10)
+        self.db_saver_queue = Queue()
         self.event_processor = EventProcessor()
         self.ticker_processor = MQReceiver(TOPIC_OPTION_CHAIN, asyncio.get_running_loop())        
         self.user_manager = {}        
@@ -41,7 +42,7 @@ class Algo:
         for user in self.users:
             self.user_manager[user.client_id] = UserSession(user, self.event_processor)
             
-        self.order_state_monitor = OrderStateMonitor(self.order_handler_queue, self.ticker_processor.get_queue(), self.user_manager, asyncio.get_running_loop(), self.event_feeder)
+        self.order_state_monitor = OrderStateMonitor(self.order_handler_queue, self.ticker_processor.get_queue(), self.db_saver_queue, self.user_manager, asyncio.get_running_loop(), self.event_feeder)
                    
         #SIMULATION CODE
         self.status_max = 2

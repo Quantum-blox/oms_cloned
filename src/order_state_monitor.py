@@ -38,7 +38,7 @@ class OrderState(object):
             return
         delta = (datetime.now() - self.order_timestamp).total_seconds()
         if delta > TRADE_STATE_OPEN_WAITTIME:
-            self.user.getTradeManager().order_waittime_passed(self.order, tick_data[self.order.instrument_token], self.is_market_order)
+            self.user.getTradeManager().order_waittime_passed(self.order, tick_data[str(self.order.instrument_token)], self.is_market_order)
             self.order_timestamp = datetime.now() 
             
         if self.order.order_status in TERMINAL_STATES:
@@ -46,10 +46,11 @@ class OrderState(object):
 
 
 class  OrderStateMonitor:
-    def __init__(self, orders_handler_queue, ticker_handler_queue, user_manager, running_loop, callback):                     
+    def __init__(self, orders_handler_queue, ticker_handler_queue, db_saver_queue, user_manager, running_loop, callback):                     
         super().__init__()
         self.orders_handler_queue = orders_handler_queue
         self.ticker_handler_queue = ticker_handler_queue
+        self.db_saver_queue = db_saver_queue
         self.user_manager = user_manager
         self.live_orders_pool = {}
         self.live_trades_pool = {}
@@ -71,8 +72,9 @@ class  OrderStateMonitor:
             if live_trade != None:
                 self.live_trades_pool.setdefault(live_trade.trade_id, live_trade)
      
-        for id, order_state in self.live_orders_pool.items():           
-            self.orders_instrument_token.setdefault(str(order_state.order.instrument_token), None)
+        for id, order_state in self.live_orders_pool.items():
+            if order_state.order.instrument_token != None and order_state.order.instrument_token != 'None':       
+                self.orders_instrument_token.setdefault(str(order_state.order.instrument_token), None)
                 
         logging.warning(f'live_orders_loaded' + str(self.live_orders_pool))
         
@@ -143,6 +145,10 @@ class  OrderStateMonitor:
         if self.live_orders_pool.__contains__(order.order_id):
             self.live_orders_pool[order.order_id].update(order, True)            
             self.live_orders_pool[order.order_id].enable_waittime_check()
+            
+    def save(self, order):
+        if self.running_loop.is_running():
+            self.running_loop.create_task(self.db_saver_queue.put(order)) 
         
     async def run_order_handler(self):
         while True:
@@ -184,6 +190,17 @@ class  OrderStateMonitor:
                 logging.error(f'OrderMonitorProcessor loop exception - {err=}, {type(err)=}')
                 continue
             
+    async def run_db_saver(self):
+        while True:
+            order:Order = await self.db_saver_queue.get()
+            if order != None:
+                try:
+                    order.save()
+                except Exception as err:
+                    logging.error(f'Error saving order {order.order_id} in DB.')
+                    continue
+
+            
     async def run(self):
-        await asyncio.gather(self.run_ticker_handler(), self.run_order_handler(), self.run_state_monitor())
+        await asyncio.gather(self.run_ticker_handler(), self.run_order_handler(), self.run_state_monitor(), self.run_db_saver())
   

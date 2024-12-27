@@ -147,7 +147,7 @@ class TradeManager:
             if response.success:
                 order:Order = response.order
                 print('Update Order Response Received for order_id: ' + str(order.order_id))               
-                if response.result == OrderExecutionState.COMPLETED_ORDER:                    
+                if response.result == OrderExecutionState.COMPLETED_ORDER: 
                     logging.info( f'Order execution is complete for the order = {order.order_id}')
                 elif response.result == OrderExecutionState.PARTIALLY_FILLED:
                     logging.info( f'Order is being partially filled for the order = {order.order_id}')
@@ -160,9 +160,10 @@ class TradeManager:
                 else:
                     logging.info(f'Update Order - WORKING OK!!!')
                     
+                # print('ORDER_UPDATE : ' + order.serialize())
                 self.event_feeder({'ORDER' : order.serialize()})
                 # DB save order updates
-                order.save()                
+                self.order_state_monitor.save(order)
               
                 if response.result == OrderExecutionState.COMPLETED_ORDER and order.order_status == OrderStatus.COMPLETE and order.category == OrderCategory.ENTRY_ORDER:
                     logging.info(f'Initiating SL_ORDER placement for order : {order.order_id}') 
@@ -224,7 +225,8 @@ class TradeManager:
                     self.order_state_monitor.put(self.user, order, False)
                     self.event_feeder({'ORDER' : order.serialize()})
                     # DB_OPERATION SHOULD BE MOVED TO SEPARATE THREAD
-                    order.save()
+                    # order.save()
+                    self.order_state_monitor.save(order)
                 else:
                     logging.info('Order Already exist :  %s', order.order_id)
 
@@ -279,6 +281,7 @@ class TradeManager:
             
             # ####### DB UPDATE #########
             # order.save()
+            self.order_state_monitor.save(order)
         else:
             logging.error(f"Error in modifying an order") # : {order.order_id}")
             self.event_feeder({'ORDER_ERROR' : response.message})            
