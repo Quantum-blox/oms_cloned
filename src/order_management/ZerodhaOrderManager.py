@@ -102,7 +102,7 @@ class ZerodhaRequest:
             # #THIS NEEDS TO BE DISCUSSED WITH - HARI
             # trade: Trade = TradeOrders.get_live_trade_object_from_orderid(ocr_id, user_id)
             
-            if True: #trade is not None:
+            if order_previous != None: #trade is not None:
                 logging.info('Received status = ' + order_current.order_status + ' Previous status = ' + order_previous.order_status) # + " " + str(self.symboltoCMPMap[self.trading_symbol]))
 
                 if order_previous.order_status in ZerodhaOrderManager.TERMINAL_STATES:
