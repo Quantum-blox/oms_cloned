@@ -226,7 +226,7 @@ class TradeManager:
                     self.event_feeder({'ORDER' : order.serialize()})
                     # DB_OPERATION SHOULD BE MOVED TO SEPARATE THREAD
                     # order.save()
-                    self.order_state_monitor.save(order)
+                    # self.order_state_monitor.save(order)
                 else:
                     logging.info('Order Already exist :  %s', order.order_id)
 
