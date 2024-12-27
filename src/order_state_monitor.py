@@ -85,7 +85,7 @@ class  OrderStateMonitor:
                 prev_order: Order = self.live_orders_pool[current_order_id].order                
                 curent_order = Order()
                 curent_order.load_from_dict(data, prev_order)
-                self.live_orders_pool[current_order_id] = curent_order
+                self.live_orders_pool[current_order_id].update(curent_order, False)
                 return curent_order, prev_order            
             else: # SHOULD BE CHECKED
                 logging.error(f'build_current_previous_orders order {current_order_id} NOT found!')
