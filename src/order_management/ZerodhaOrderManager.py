@@ -156,7 +156,7 @@ class ZerodhaRequest:
                 elif order_current.order_status  in ZerodhaOrderManager.EXCHANGE_ERROR_STATES:
                     logging.error('Error thrown at exchange level!!!')
             else:
-                logging.error(f'Error fetching order from db for {order_previous.order_id}!!')
+                logging.warning(f'New order from Zerodha :  {order_updated.order_id}!!')
             
             if self.callback != None:                 
                 self.callback(OrderResponse(self.user, order_updated, result))
