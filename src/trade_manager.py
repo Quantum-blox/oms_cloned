@@ -207,7 +207,7 @@ class TradeManager:
             
             oip.price = trade.entry if is_entry_order else trade.stop_loss                
         elif oip.order_type == OrderType.SL_LIMIT:
-            oip.price = trade.entry if is_entry_order else trade.stop_loss
+            oip.trigger_price = trade.entry if is_entry_order else trade.stop_loss
             oip.price = self.__get_limit_price(
                 oip.trigger_price, oip.direction, oip.isFnO)
 
