@@ -207,8 +207,15 @@ class TradeManager:
             
             oip.price = trade.entry if is_entry_order else trade.stop_loss                
         elif oip.order_type == OrderType.SL_LIMIT: 
-            oip.price = trade.entry if oip.is_entry_order else trade.stop_loss 
-            oip.trigger_price = self.__get_limit_price(oip.price, oip.direction, oip.isFnO)
+            #oip.trigger_price = trade.entry if oip.is_entry_order else trade.stop_loss 
+            #oip.price = self.__get_limit_price(oip.trigger_price, oip.direction, oip.isFnO)
+            if oip.direction == Direction.LONG:
+                oip.price = trade.entry if oip.is_entry_order else trade.stop_loss
+                oip.trigger_price = self.__get_limit_price(oip.price, oip.direction, oip.isFnO)
+            else:
+                oip.trigger_price = trade.entry if oip.is_entry_order else trade.stop_loss
+                oip.price = self.__get_limit_price(oip.trigger_price, oip.direction, oip.isFnO)
+
 
         logging.warning(oip)
         self.order_manager.placeOrder(
@@ -296,8 +303,9 @@ class TradeManager:
             limit_pct = SL_L_RANGE_OTHERS
 
         limit_range = (trigger_price * (limit_pct / 100))
-        limit_price = (trigger_price + limit_range) if direction is Direction.LONG else (
-            trigger_price - limit_range)
+        logging.warning(f"limit range {limit_range}, limit_pct {limit_pct}")
+        limit_price = (trigger_price - limit_range) if direction == Direction.LONG else (
+            trigger_price + limit_range)
         logging.warning("limit_price " + str(limit_price))
         return self.__get_rounddown_value_of_tick(limit_price, 0.05)
 
