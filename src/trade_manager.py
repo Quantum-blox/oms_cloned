@@ -206,6 +206,7 @@ class TradeManager:
             # https://support.zerodha.com/category/trading-and-markets/margin-leverage-and-product-and-order-types/articles/what-is-f-o-execution-range-and-why-do-some-open-orders-outside-f-o-execution-range-get-cancelled
             
             oip.price = trade.entry if is_entry_order else trade.stop_loss                
+
         elif oip.order_type == OrderType.SL_LIMIT: 
             #oip.trigger_price = trade.entry if oip.is_entry_order else trade.stop_loss 
             #oip.price = self.__get_limit_price(oip.trigger_price, oip.direction, oip.isFnO)
@@ -215,7 +216,6 @@ class TradeManager:
             else:
                 oip.trigger_price = trade.entry if oip.is_entry_order else trade.stop_loss
                 oip.price = self.__get_limit_price(oip.trigger_price, oip.direction, oip.isFnO)
-
 
         logging.warning(oip)
         self.order_manager.placeOrder(
