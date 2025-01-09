@@ -17,4 +17,10 @@ ENV VISEN_DATABASE_PORT=5432
 
 ENV KAFKA_URL=localhost:9092
 
+ENV DATABASE_USERNAME=postgres
+ENV DATABASE_PASSWORD=quantumbloxRDS
+ENV DATABASE_NAME=vqt_hari
+ENV DATABASE_HOST=new-rds-july-2024.ckkoxrala9ny.ap-south-1.rds.amazonaws.com
+ENV DATABASE_PORT=5432
+
 CMD python3 ./src/oms_service.py

@@ -19,7 +19,7 @@ from qb_utilities.utils.utils import Utils
 from order_management.BaseOrderManager import OrderResponse, OrderExecutionState
 
 # this defines, the percentage gap between trigger price and the limit price for options.
-SL_L_RANGE_OPTIONS = 40
+SL_L_RANGE_OPTIONS = 10
 # this defines, the percentage gap between trigger price and the limit price for futures.
 SL_L_RANGE_FUTURES = 5
 # this defines, the percentage gap between trigger price and the limit price for futures.
@@ -106,12 +106,13 @@ class TradeManager:
             logging.info('Update stop loss request received...' +str(self.user_id) + " " + str(trade.trade_id))
 
             if trade != None:
+                direction = Direction.LONG if trade.direction == Direction.SHORT else Direction.SHORT
                 trade_id = trade.trade_id
                 sl_order = self.order_state_monitor.get_order(trade_id, OrderCategory.SL_ORDER)
                 if sl_order != None:
                     sl_order.price = trade.stop_loss
                     sl_order.order_type = trade.sl_order_type
-                    self.__modify_order(trade, sl_order)
+                    self.__modify_order(trade, sl_order, direction)
             else:
                 logging.error('Error retrieving trade details from live_store')
 
@@ -123,9 +124,10 @@ class TradeManager:
                             str(self.user_id) + " " + str(trade.trade_id))
 
             if trade != None:
+                direction = trade.direction
                 entry_order = self.order_state_monitor.get_order(trade.trade_id, OrderCategory.ENTRY_ORDER)
                 if entry_order != None:
-                    self.__modify_order(trade, entry_order)
+                    self.__modify_order(trade, entry_order, direction)
             else:
                 logging.error('Error retrieving trade details from live_store')
 
@@ -214,8 +216,8 @@ class TradeManager:
                 oip.price = trade.entry if oip.is_entry_order else trade.stop_loss
                 oip.trigger_price = self.__get_limit_price(oip.price, oip.direction, oip.isFnO)
             else:
-                oip.trigger_price = trade.entry if oip.is_entry_order else trade.stop_loss
-                oip.price = self.__get_limit_price(oip.trigger_price, oip.direction, oip.isFnO)
+                oip.price = trade.entry if oip.is_entry_order else trade.stop_loss
+                oip.trigger_price = self.__get_limit_price(oip.price, oip.direction, oip.isFnO)
 
         logging.warning(oip)
         self.order_manager.placeOrder(
@@ -247,7 +249,7 @@ class TradeManager:
             logging.error('Order place failed: %s', str(e))
             self.event_feeder({'ORDER_ERROR' : str(e)})
 
-    def __modify_order(self, trade: Trade, order: Order):
+    def __modify_order(self, trade: Trade, order: Order, direction):
         logging.info(
             f'Modifying order_id : {order.order_id} | order_category : {order.category}')
 
@@ -257,17 +259,18 @@ class TradeManager:
                           True or trade.is_options == True) else False
 
         _omp.newOrderType = order.order_type
+        logging.warning(f"order log {order.__dict__}")
 
         if order.order_type == OrderType.LIMIT:
             # TODO : Check if the entry is matching the intraday execution range
             # https://support.zerodha.com/category/trading-and-markets/margin-leverage-and-product-and-order-types/articles/what-is-f-o-execution-range-and-why-do-some-open-orders-outside-f-o-execution-range-get-cancelled
             _omp.newPrice = order.price
             pass
-        elif order.order_type == OrderType.SL_LIMIT:
+        elif order.order_type == OrderType.SL_LIMIT or order.order_type == OrderType.SL:
             _omp.newOrderType = OrderType.SL
-            _omp.newTriggerPrice = order.price
-            _omp.newPrice = self.__get_limit_price(
-                _omp.newTriggerPrice, Direction.SHORT, is_fno)
+            _omp.newPrice = order.price
+            _omp.newTriggerPrice = self.__get_limit_price(
+                _omp.newPrice, direction)
         elif order.order_type == OrderType.MARKET:
             _omp.newPrice = float(0.0)
 
