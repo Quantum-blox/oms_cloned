@@ -15,6 +15,7 @@ from qb_utilities.pubsub.subscriber import subscribe
 from qb_utilities.pubsub.subscriber_oms_strategy import Subscriber
 from qb_utilities.trade.trade import Trade
 from qb_utilities.utils.utils import Utils
+from qb_utilities.logger import log
 
 from order_management.BaseOrderManager import OrderResponse, OrderExecutionState
 
@@ -59,6 +60,8 @@ class TradeManager:
         self.order_completion_dict = {}
         self.orders_history = {}
         self.event_feeder = noop_event_feeder
+        logger_name=f'trade_manager-{self.user_id}'
+        log.init_logger(logger_name)
 
     def start(self):
         Subscriber.register_listener(self.handle_messages_from_strategy)
