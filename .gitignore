@@ -1,2 +1,21 @@
 node_modules/
 dist/
+
+# Logs
+logs/
+order_history.log
+
+# Temporary files
+*.swo
+*.swp
+
+# Python bytecode files
+*.pyc
+__pycache__/
+
+# Ignore specific folders or files
+src/__pycache__/
+src/order_management/__pycache__/
+src/order_management/support/__pycache__/
+src/user_management/__pycache__/
+

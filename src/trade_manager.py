@@ -21,7 +21,7 @@ from order_management.BaseOrderManager import OrderResponse, OrderExecutionState
 # TODO-Hari : The trigger range, is different for different brokers. To read about different brokers and modify this.
 
 # this defines, the percentage gap between trigger price and the limit price for options.
-SL_L_RANGE_OPTIONS = 40
+SL_L_RANGE_OPTIONS = 10
 # this defines, the percentage gap between trigger price and the limit price for futures.
 SL_L_RANGE_FUTURES = 5
 # this defines, the percentage gap between trigger price and the limit price for futures.
@@ -122,6 +122,7 @@ class TradeManager:
             )
 
             if trade != None:
+                direction = Direction.LONG if trade.direction == Direction.SHORT else Direction.SHORT
                 trade_id = trade.trade_id
                 sl_order = self.order_state_monitor.get_order(
                     trade_id, self.user_id, OrderCategory.SL_ORDER
@@ -130,7 +131,7 @@ class TradeManager:
                     # Hari-Review: We are updating the memory before the modification is successful.
                     sl_order.price = trade.stop_loss
                     sl_order.order_type = trade.sl_order_type
-                    self.__modify_order(trade, sl_order)
+                    self.__modify_order(trade, sl_order, direction)
             else:
                 logging.error("Error retrieving trade details from live_store")
 
@@ -148,11 +149,11 @@ class TradeManager:
             )
 
             if trade != None:
+                direction = trade.direction
                 entry_order = self.order_state_monitor.get_order(
-                    trade.trade_id, self.user_id, OrderCategory.ENTRY_ORDER
-                )
+                    trade.trade_id, self.user_id, OrderCategory.ENTRY_ORDER)
                 if entry_order != None:
-                    self.__modify_order(trade, entry_order)
+                    self.__modify_order(trade, entry_order, direction)
             else:
                 logging.error("Error retrieving trade details from live_store")
 
@@ -266,15 +267,17 @@ class TradeManager:
         if oip.order_type == OrderType.LIMIT:
             # TODO : Check if the entry is matching the intraday execution range
             # https://support.zerodha.com/category/trading-and-markets/margin-leverage-and-product-and-order-types/articles/what-is-f-o-execution-range-and-why-do-some-open-orders-outside-f-o-execution-range-get-cancelled
-            pass
-        elif oip.order_type == OrderType.SL_LIMIT:
-            oip.trigger_price = self.__get_trigger_price(
-                oip.price, oip.direction, oip.isFnO
-            )
-        elif oip.order_type == OrderType.MARKET:
-            oip.price = float(0.0)
-        elif oip.order_type == OrderType.SL_MARKET:
-            oip.trigger_price = trade.entry if is_entry_order else trade.stop_loss
+           oip.price = trade.entry if is_entry_order else trade.stop_loss                
+
+        elif oip.order_type == OrderType.SL_LIMIT: 
+            #oip.trigger_price = trade.entry if oip.is_entry_order else trade.stop_loss 
+            #oip.price = self.__get_limit_price(oip.trigger_price, oip.direction, oip.isFnO)
+            if oip.direction == Direction.LONG:
+                oip.price = trade.entry if oip.is_entry_order else trade.stop_loss
+                oip.trigger_price = self.__get_limit_price(oip.price, oip.direction, oip.isFnO)
+            else:
+                oip.price = trade.entry if oip.is_entry_order else trade.stop_loss
+                oip.trigger_price = self.__get_limit_price(oip.price, oip.direction, oip.isFnO)
 
         logging.warning(oip)
         self.order_manager.placeOrder(oip, self.__place_order_response_handler)  # ASYNC
@@ -308,7 +311,7 @@ class TradeManager:
             logging.error("Order place failed: %s", str(e))
             self.event_feeder({"ORDER_ERROR": str(e)})
 
-    def __modify_order(self, trade: Trade, order: Order):
+    def __modify_order(self, trade: Trade, order: Order, direction):
         logging.info(
             f"Modifying order_id : {order.order_id} | order_category : {order.category}"
         )
@@ -320,20 +323,18 @@ class TradeManager:
         )
 
         _omp.newOrderType = order.order_type
-        # TODO: Global markets accept fractional lots. Needs to be revisted
-        _omp.newQty = int(order.quantity)
+        logging.warning(f"order log {order.__dict__}")
 
         if order.order_type == OrderType.LIMIT:
             # TODO : Check if the entry is matching the intraday execution range
             # https://support.zerodha.com/category/trading-and-markets/margin-leverage-and-product-and-order-types/articles/what-is-f-o-execution-range-and-why-do-some-open-orders-outside-f-o-execution-range-get-cancelled
             _omp.newPrice = order.price
-        elif order.order_type == OrderType.SL_LIMIT:
-            # omp has been changed to broker type in the ZerodhaOrderManager. Need to be tested.
-            # _omp.newOrderType = OrderType.SL
+            pass
+        elif order.order_type == OrderType.SL_LIMIT or order.order_type == OrderType.SL:
+            _omp.newOrderType = OrderType.SL
             _omp.newPrice = order.price
-            _omp.newTriggerPrice = self.__get_trigger_price(
-                _omp.newTriggerPrice, Direction.SHORT, is_fno
-            )
+            _omp.newTriggerPrice = self.__get_limit_price(
+                _omp.newPrice, direction)
         elif order.order_type == OrderType.MARKET:
             _omp.newPrice = float(0.0)
         elif order.order_type == OrderType.SL_MARKET:
