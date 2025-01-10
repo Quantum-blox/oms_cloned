@@ -273,13 +273,13 @@ class TradeManager:
            oip.price = trade.entry if is_entry_order else trade.stop_loss                
         elif oip.order_type == OrderType.SL_LIMIT: 
             #oip.trigger_price = trade.entry if oip.is_entry_order else trade.stop_loss 
-            #oip.price = self.__get_limit_price(oip.trigger_price, oip.direction, oip.isFnO)
+            #oip.price = self.__get_trigger_price(oip.trigger_price, oip.direction, oip.isFnO)
             if oip.direction == Direction.LONG:
                 oip.price = trade.entry if oip.is_entry_order else trade.stop_loss
-                oip.trigger_price = self.__get_limit_price(oip.price, oip.direction, oip.isFnO)
+                oip.trigger_price = self.__get_trigger_price(oip.price, oip.direction, oip.isFnO)
             else:
                 oip.price = trade.entry if oip.is_entry_order else trade.stop_loss
-                oip.trigger_price = self.__get_limit_price(oip.price, oip.direction, oip.isFnO)
+                oip.trigger_price = self.__get_trigger_price(oip.price, oip.direction, oip.isFnO)
         elif oip.order_type == OrderType.MARKET:
             oip.price = float(0.0)
         elif oip.order_type == OrderType.SL_MARKET:
@@ -343,7 +343,7 @@ class TradeManager:
         elif order.order_type == OrderType.SL_LIMIT or order.order_type == OrderType.SL:
             _omp.newOrderType = OrderType.SL
             _omp.newPrice = order.price
-            _omp.newTriggerPrice = self.__get_limit_price(
+            _omp.newTriggerPrice = self.__get_trigger_price(
                 _omp.newPrice, direction)
         elif order.order_type == OrderType.MARKET:
             _omp.newPrice = float(0.0)
