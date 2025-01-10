@@ -60,7 +60,7 @@ class TradeManager:
         self.order_completion_dict = {}
         self.orders_history = {}
         self.event_feeder = noop_event_feeder
-        logger_name=f'trade_manager-{self.user_id}'
+        logger_name = f"trade_manager-{self.user_id}"
         log.init_logger(logger_name)
 
     def start(self):
@@ -125,10 +125,15 @@ class TradeManager:
             )
 
             if trade != None:
-                direction = Direction.LONG if trade.direction == Direction.SHORT else Direction.SHORT
+                direction = (
+                    Direction.LONG
+                    if trade.direction == Direction.SHORT
+                    else Direction.SHORT
+                )
                 trade_id = trade.trade_id
                 sl_order = self.order_state_monitor.get_order(
-                    trade_id, self.user_id, OrderCategory.SL_ORDER)
+                    trade_id, self.user_id, OrderCategory.SL_ORDER
+                )
                 if sl_order != None:
                     # Hari-Review: We are updating the memory before the modification is successful.
                     sl_order.price = trade.stop_loss
@@ -153,7 +158,8 @@ class TradeManager:
             if trade != None:
                 direction = trade.direction
                 entry_order = self.order_state_monitor.get_order(
-                    trade.trade_id, self.user_id, OrderCategory.ENTRY_ORDER)
+                    trade.trade_id, self.user_id, OrderCategory.ENTRY_ORDER
+                )
 
                 if entry_order != None:
                     self.__modify_order(trade, entry_order, direction)
@@ -270,16 +276,20 @@ class TradeManager:
         if oip.order_type == OrderType.LIMIT:
             # TODO : Check if the entry is matching the intraday execution range
             # https://support.zerodha.com/category/trading-and-markets/margin-leverage-and-product-and-order-types/articles/what-is-f-o-execution-range-and-why-do-some-open-orders-outside-f-o-execution-range-get-cancelled
-           oip.price = trade.entry if is_entry_order else trade.stop_loss                
-        elif oip.order_type == OrderType.SL_LIMIT: 
-            #oip.trigger_price = trade.entry if oip.is_entry_order else trade.stop_loss 
-            #oip.price = self.__get_trigger_price(oip.trigger_price, oip.direction, oip.isFnO)
+            oip.price = trade.entry if is_entry_order else trade.stop_loss
+        elif oip.order_type == OrderType.SL_LIMIT:
+            # oip.trigger_price = trade.entry if oip.is_entry_order else trade.stop_loss
+            # oip.price = self.__get_trigger_price(oip.trigger_price, oip.direction, oip.isFnO)
             if oip.direction == Direction.LONG:
                 oip.price = trade.entry if oip.is_entry_order else trade.stop_loss
-                oip.trigger_price = self.__get_trigger_price(oip.price, oip.direction, oip.isFnO)
+                oip.trigger_price = self.__get_trigger_price(
+                    oip.price, oip.direction, oip.isFnO
+                )
             else:
                 oip.price = trade.entry if oip.is_entry_order else trade.stop_loss
-                oip.trigger_price = self.__get_trigger_price(oip.price, oip.direction, oip.isFnO)
+                oip.trigger_price = self.__get_trigger_price(
+                    oip.price, oip.direction, oip.isFnO
+                )
         elif oip.order_type == OrderType.MARKET:
             oip.price = float(0.0)
         elif oip.order_type == OrderType.SL_MARKET:
@@ -343,8 +353,7 @@ class TradeManager:
         elif order.order_type == OrderType.SL_LIMIT or order.order_type == OrderType.SL:
             _omp.newOrderType = OrderType.SL
             _omp.newPrice = order.price
-            _omp.newTriggerPrice = self.__get_trigger_price(
-                _omp.newPrice, direction)
+            _omp.newTriggerPrice = self.__get_trigger_price(_omp.newPrice, direction)
         elif order.order_type == OrderType.MARKET:
             _omp.newPrice = float(0.0)
         elif order.order_type == OrderType.SL_MARKET:
@@ -382,9 +391,9 @@ class TradeManager:
 
         limit_range = price * (limit_pct / 100)
         limit_price = (
-            (price + limit_range)
+            (price - limit_range)
             if direction is Direction.LONG
-            else (price - limit_range)
+            else (price + limit_range)
         )
         logging.warning("limit_price " + str(limit_price))
         return self.__get_rounddown_value_of_tick(limit_price, 0.05)
@@ -446,5 +455,5 @@ class TradeManager:
             data["depth"]["sell"][level]["quantity"],
         )
 
-###### ORDER-MONITOR-PROCESSOR THREAD ######
 
+###### ORDER-MONITOR-PROCESSOR THREAD ######
