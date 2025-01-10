@@ -282,7 +282,6 @@ class TradeManager:
             oip.trigger_price = self.__get_trigger_price(
                 oip.price, oip.direction, oip.isFnO
             )
-
         elif oip.order_type == OrderType.MARKET:
             oip.price = float(0.0)
         elif oip.order_type == OrderType.SL_MARKET:
@@ -388,6 +387,8 @@ class TradeManager:
             if direction is Direction.LONG
             else (price + limit_range)
         )
+        logging.warning(f"direction {direction}")
+        logging.warning(f"limit_range {limit_range}")
         logging.warning("limit_price " + str(limit_price))
         return self.__get_rounddown_value_of_tick(limit_price, 0.05)
 
