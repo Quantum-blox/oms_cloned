@@ -223,7 +223,7 @@ class ZerodhaRequest:
                 quantity=omp.newQty,
                 price=omp.newPrice,
                 trigger_price=omp.newTriggerPrice,
-                order_type=self.convertToBrokerOrderType(omp.order_type),
+                order_type=self.convertToBrokerOrderType(omp.newOrderType),
             )
             logging.info("Order modified successfully for order_id = %s", order_id)
 
