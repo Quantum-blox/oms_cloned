@@ -67,9 +67,9 @@ class TradeManager:
         Subscriber.register_listener(self.handle_messages_from_strategy)
         Subscriber.subscribe(self.user.getStrategies())
 
-    def stop(self):
-        Subscriber.unregister_listener(self.handle_messages_from_strategy)
-        Subscriber.stop()
+    # def stop(self):
+    #     Subscriber.unregister_listener(self.handle_messages_from_strategy)
+    #     Subscriber.stop()
 
     def set_event_feeder(self, event_feeder):
         self.event_feeder = event_feeder
@@ -278,18 +278,11 @@ class TradeManager:
             # https://support.zerodha.com/category/trading-and-markets/margin-leverage-and-product-and-order-types/articles/what-is-f-o-execution-range-and-why-do-some-open-orders-outside-f-o-execution-range-get-cancelled
             oip.price = trade.entry if is_entry_order else trade.stop_loss
         elif oip.order_type == OrderType.SL_LIMIT:
-            # oip.trigger_price = trade.entry if oip.is_entry_order else trade.stop_loss
-            # oip.price = self.__get_trigger_price(oip.trigger_price, oip.direction, oip.isFnO)
-            if oip.direction == Direction.LONG:
-                oip.price = trade.entry if oip.is_entry_order else trade.stop_loss
-                oip.trigger_price = self.__get_trigger_price(
-                    oip.price, oip.direction, oip.isFnO
-                )
-            else:
-                oip.price = trade.entry if oip.is_entry_order else trade.stop_loss
-                oip.trigger_price = self.__get_trigger_price(
-                    oip.price, oip.direction, oip.isFnO
-                )
+            oip.price = trade.entry if oip.is_entry_order else trade.stop_loss
+            oip.trigger_price = self.__get_trigger_price(
+                oip.price, oip.direction, oip.isFnO
+            )
+
         elif oip.order_type == OrderType.MARKET:
             oip.price = float(0.0)
         elif oip.order_type == OrderType.SL_MARKET:
