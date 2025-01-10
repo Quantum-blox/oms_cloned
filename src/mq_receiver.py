@@ -16,5 +16,6 @@ class MQReceiver:
         
     def message_callback(self, topic, data, *args):
         if self.running_loop.is_running():
+            # Hari-review: Why does it need to be a create task for tick queue?
             self.running_loop.create_task(self.message_queue.put(data))     
         

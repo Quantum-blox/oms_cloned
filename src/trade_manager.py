@@ -70,14 +70,14 @@ class TradeManager:
     def stop(self):
         Subscriber.unregister_listener(self.handle_messages_from_strategy)
         Subscriber.stop()
-        
+
     def set_event_feeder(self, event_feeder):
         self.event_feeder = event_feeder
-        
+
     def set_order_state_monitor(self, order_state_monitor):
         self.order_state_monitor = order_state_monitor
 
-###### STRATEGY SUBSCRIBER THREAD ######
+    ###### STRATEGY SUBSCRIBER THREAD ######
     def handle_messages_from_strategy(self, data, *args):
         msg = data
 
@@ -128,8 +128,7 @@ class TradeManager:
                 direction = Direction.LONG if trade.direction == Direction.SHORT else Direction.SHORT
                 trade_id = trade.trade_id
                 sl_order = self.order_state_monitor.get_order(
-                    trade_id, self.user_id, OrderCategory.SL_ORDER
-                )
+                    trade_id, self.user_id, OrderCategory.SL_ORDER)
                 if sl_order != None:
                     # Hari-Review: We are updating the memory before the modification is successful.
                     sl_order.price = trade.stop_loss
@@ -155,6 +154,7 @@ class TradeManager:
                 direction = trade.direction
                 entry_order = self.order_state_monitor.get_order(
                     trade.trade_id, self.user_id, OrderCategory.ENTRY_ORDER)
+
                 if entry_order != None:
                     self.__modify_order(trade, entry_order, direction)
             else:
@@ -271,7 +271,6 @@ class TradeManager:
             # TODO : Check if the entry is matching the intraday execution range
             # https://support.zerodha.com/category/trading-and-markets/margin-leverage-and-product-and-order-types/articles/what-is-f-o-execution-range-and-why-do-some-open-orders-outside-f-o-execution-range-get-cancelled
            oip.price = trade.entry if is_entry_order else trade.stop_loss                
-
         elif oip.order_type == OrderType.SL_LIMIT: 
             #oip.trigger_price = trade.entry if oip.is_entry_order else trade.stop_loss 
             #oip.price = self.__get_limit_price(oip.trigger_price, oip.direction, oip.isFnO)
@@ -281,6 +280,10 @@ class TradeManager:
             else:
                 oip.price = trade.entry if oip.is_entry_order else trade.stop_loss
                 oip.trigger_price = self.__get_limit_price(oip.price, oip.direction, oip.isFnO)
+        elif oip.order_type == OrderType.MARKET:
+            oip.price = float(0.0)
+        elif oip.order_type == OrderType.SL_MARKET:
+            oip.trigger_price = trade.entry if is_entry_order else trade.stop_loss
 
         logging.warning(oip)
         self.order_manager.placeOrder(oip, self.__place_order_response_handler)  # ASYNC
@@ -326,7 +329,11 @@ class TradeManager:
         )
 
         _omp.newOrderType = order.order_type
+
         logging.warning(f"order log {order.__dict__}")
+
+        # TODO: Global markets accept fractional lots. Needs to be revisted
+        _omp.newQty = int(order.quantity)
 
         if order.order_type == OrderType.LIMIT:
             # TODO : Check if the entry is matching the intraday execution range
@@ -439,5 +446,5 @@ class TradeManager:
             data["depth"]["sell"][level]["quantity"],
         )
 
-
 ###### ORDER-MONITOR-PROCESSOR THREAD ######
+
