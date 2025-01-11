@@ -16,6 +16,7 @@ from qb_utilities.pubsub.subscriber_oms_strategy import Subscriber
 from qb_utilities.trade.trade import Trade
 from qb_utilities.utils.utils import Utils
 from qb_utilities.logger import log
+from order_state_monitor import OrderStateMonitor
 
 from order_management.BaseOrderManager import OrderResponse, OrderExecutionState
 
@@ -67,15 +68,15 @@ class TradeManager:
         Subscriber.register_listener(self.handle_messages_from_strategy)
         Subscriber.subscribe(self.user.getStrategies())
 
-    # def stop(self):
-    #     Subscriber.unregister_listener(self.handle_messages_from_strategy)
-    #     Subscriber.stop()
+    def stop(self):
+        Subscriber.unregister_listener(self.handle_messages_from_strategy)
+        Subscriber.stop()
 
     def set_event_feeder(self, event_feeder):
         self.event_feeder = event_feeder
 
     def set_order_state_monitor(self, order_state_monitor):
-        self.order_state_monitor = order_state_monitor
+        self.order_state_monitor: OrderStateMonitor = order_state_monitor
 
     ###### STRATEGY SUBSCRIBER THREAD ######
     def handle_messages_from_strategy(self, data, *args):
@@ -109,7 +110,7 @@ class TradeManager:
                 + " "
                 + str(trade.trade_id)
             )
-            self.__place_order(trade, True)
+            self.__place_order(trade, OrderCategory.ENTRY_ORDER)
 
         elif msg.msg_type == Msg.UPDATE_STOPLOSS:
             trade = Trade()
@@ -125,11 +126,7 @@ class TradeManager:
             )
 
             if trade != None:
-                direction = (
-                    Direction.LONG
-                    if trade.direction == Direction.SHORT
-                    else Direction.SHORT
-                )
+
                 trade_id = trade.trade_id
                 sl_order = self.order_state_monitor.get_order(
                     trade_id, self.user_id, OrderCategory.SL_ORDER
@@ -138,7 +135,7 @@ class TradeManager:
                     # Hari-Review: We are updating the memory before the modification is successful.
                     sl_order.price = trade.stop_loss
                     sl_order.order_type = trade.sl_order_type
-                    self.__modify_order(trade, sl_order, direction)
+                    self.__modify_order(trade, sl_order)
             else:
                 logging.error("Error retrieving trade details from live_store")
 
@@ -156,13 +153,11 @@ class TradeManager:
             )
 
             if trade != None:
-                direction = trade.direction
                 entry_order = self.order_state_monitor.get_order(
                     trade.trade_id, self.user_id, OrderCategory.ENTRY_ORDER
                 )
-
                 if entry_order != None:
-                    self.__modify_order(trade, entry_order, direction)
+                    self.__modify_order(trade, entry_order)
             else:
                 logging.error("Error retrieving trade details from live_store")
 
@@ -230,12 +225,12 @@ class TradeManager:
                     logging.info(
                         f"Initiating SL_ORDER placement for order : {order.order_id}"
                     )
-                    sl_trade = self.order_state_monitor.get_trade(order)
-                    if sl_trade != None:
+                    sl_trade: Trade = self.order_state_monitor.get_trade(order)
+                    if sl_trade.has_stoploss == True:
                         logging.info(
                             f"Entry order execution is complete / Now place SL order = {order.order_id}"
                         )
-                        self.__place_order(sl_trade, False)
+                        self.__place_order(sl_trade, OrderCategory.SL_ORDER)
             else:
                 # Add some reference user id
                 logging.error(f"Order execution failed")
@@ -244,7 +239,7 @@ class TradeManager:
             logging.error("Order update failed: %s", str(e))
             self.event_feeder({"ORDER_ERROR": str(e)})
 
-    def __place_order(self, trade: Trade, is_entry_order):
+    def __place_order(self, trade: Trade, order_category: OrderCategory):
         logging.warning("place_order %s" + trade.tradingsymbol)
 
         oip = OrderInputParams(
@@ -258,36 +253,30 @@ class TradeManager:
 
         oip.product_type = trade.product_type
         oip.qty = trade.requested_qty
-        oip.price = trade.entry if is_entry_order else trade.stop_loss
 
-        if is_entry_order:
-            logging.info("placeEntryOrder")
+        if order_category == OrderCategory.ENTRY_ORDER:
+            logging.info(f"Placing entry order for user {self.user_id}")
+            oip.price = trade.entry
             oip.direction = trade.direction
             oip.order_type = trade.entry_order_type
-            oip.is_entry_order = True
-        else:
-            logging.info("placeSLOrder")
-            oip.direction = (
-                Direction.SHORT if trade.direction == Direction.LONG else Direction.LONG
-            )
+        elif order_category == OrderCategory.SL_ORDER:
+            logging.info(f"Placing stop-loss order for user {self.user_id}")
+            oip.price = trade.stop_loss
+            oip.direction = TradeManager.__reverse_trade_direction(trade.direction)
             oip.order_type = trade.sl_order_type
-            oip.is_entry_order = False
+        elif order_category == OrderCategory.TARGET_ORDER:
+            logging.info(f"Placing target order for user {self.user_id}")
+            oip.price = trade.target
+            oip.direction = TradeManager.__reverse_trade_direction(trade.direction)
+            oip.order_type = trade.target_order_type
 
-        if oip.order_type == OrderType.LIMIT:
-            # TODO : Check if the entry is matching the intraday execution range
-            # https://support.zerodha.com/category/trading-and-markets/margin-leverage-and-product-and-order-types/articles/what-is-f-o-execution-range-and-why-do-some-open-orders-outside-f-o-execution-range-get-cancelled
-            oip.price = trade.entry if is_entry_order else trade.stop_loss
-        elif oip.order_type == OrderType.SL_LIMIT:
-            oip.price = trade.entry if oip.is_entry_order else trade.stop_loss
-            oip.trigger_price = self.__get_trigger_price(
-                oip.price, oip.direction, oip.isFnO
-            )
-        elif oip.order_type == OrderType.MARKET:
-            oip.price = float(0.0)
-        elif oip.order_type == OrderType.SL_MARKET:
-            oip.trigger_price = trade.entry if is_entry_order else trade.stop_loss
-
-        logging.warning(oip)
+        # if oip.order_type == OrderType.LIMIT:
+        #     # TODO : Check if the entry is matching the intraday execution range
+        #     # https://support.zerodha.com/category/trading-and-markets/margin-leverage-and-product-and-order-types/articles/what-is-f-o-execution-range-and-why-do-some-open-orders-outside-f-o-execution-range-get-cancelled
+        #     pass
+        oip.trigger_price = self.__get_trigger_price(
+            oip.price, oip.direction, oip.order_type, oip.isFnO
+        )
         self.order_manager.placeOrder(oip, self.__place_order_response_handler)  # ASYNC
 
     def __place_order_response_handler(self, response: OrderResponse):
@@ -308,7 +297,7 @@ class TradeManager:
                     logging.info("Order Already exist :  %s", order.order_id)
 
                 logging.info(
-                    "TradeManager: Execute trade successful for trade %s",
+                    "Execute trade successful for trade %s",
                     order.trade_id,
                 )
             else:
@@ -319,7 +308,7 @@ class TradeManager:
             logging.error("Order place failed: %s", str(e))
             self.event_feeder({"ORDER_ERROR": str(e)})
 
-    def __modify_order(self, trade: Trade, order: Order, direction):
+    def __modify_order(self, trade: Trade, order: Order):
         logging.info(
             f"Modifying order_id : {order.order_id} | order_category : {order.category}"
         )
@@ -329,27 +318,35 @@ class TradeManager:
         is_fno = (
             True if (trade.is_futures == True or trade.is_options == True) else False
         )
+        if order.category == OrderCategory.ENTRY_ORDER:
+            _omp.newOrderType = trade.entry_order_type
+            _omp.newPrice = trade.entry
+            direction = trade.direction
+        elif order.category == OrderCategory.SL_ORDER:
+            _omp.newOrderType = trade.sl_order_type
+            _omp.newPrice = trade.stop_loss
+            direction = TradeManager.__reverse_trade_direction(trade.direction)
+        elif order.category == OrderCategory.TARGET_ORDER:
+            _omp.newOrderType = trade.target_order_type
+            _omp.newPrice = trade.target
+            direction = TradeManager.__reverse_trade_direction(trade.direction)
 
-        _omp.newOrderType = order.order_type
+        _omp.newPrice = order.price
 
-        logging.warning(f"order log {order.__dict__}")
+        # TODO:
+        # 1. Global markets accept fractional lots. Needs to be revisted
+        # 2. The order quantity can be changed by the trade,
+        #    this logic assumes the same trade quantity from previous order in history.
 
-        # TODO: Global markets accept fractional lots. Needs to be revisted
         _omp.newQty = int(order.quantity)
+        _omp.newTriggerPrice = self.__get_trigger_price(
+            _omp.newPrice, direction, _omp.newOrderType, is_fno
+        )
 
-        if order.order_type == OrderType.LIMIT:
-            # TODO : Check if the entry is matching the intraday execution range
-            # https://support.zerodha.com/category/trading-and-markets/margin-leverage-and-product-and-order-types/articles/what-is-f-o-execution-range-and-why-do-some-open-orders-outside-f-o-execution-range-get-cancelled
-            _omp.newPrice = order.price
-            pass
-        elif order.order_type == OrderType.SL_LIMIT or order.order_type == OrderType.SL:
-            _omp.newOrderType = OrderType.SL
-            _omp.newPrice = order.price
-            _omp.newTriggerPrice = self.__get_trigger_price(_omp.newPrice, direction)
-        elif order.order_type == OrderType.MARKET:
-            _omp.newPrice = float(0.0)
-        elif order.order_type == OrderType.SL_MARKET:
-            _omp.newTriggerPrice = order.trigger_price
+        # if _omp.newOrderType == OrderType.LIMIT:
+        #     # TODO : Check if the entry is matching the intraday execution range
+        #     # https://support.zerodha.com/category/trading-and-markets/margin-leverage-and-product-and-order-types/articles/what-is-f-o-execution-range-and-why-do-some-open-orders-outside-f-o-execution-range-get-cancelled
+        #     pass
 
         logging.warning(f"Modifying order.. : {order.order_id}")
         self.order_manager.modifyOrder(
@@ -372,25 +369,30 @@ class TradeManager:
             logging.error(f"Error in modifying an order")  # : {order.order_id}")
             self.event_feeder({"ORDER_ERROR": response.message})
 
-    def __get_trigger_price(self, price, direction, is_fno=True):
+    def __reverse_trade_direction(direction):
+        return Direction.LONG if direction == Direction.SHORT else Direction.SHORT
 
-        if is_fno == True:
-            limit_pct = SL_L_RANGE_OPTIONS
-        # elif oip.is_futures == True:
-        #    limit_pct = SL_L_RANGE_FUTURES
-        else:
-            limit_pct = SL_L_RANGE_OTHERS
+    def __get_trigger_price(self, price, direction, order_type, is_fno=True):
+        trigger_price = float(0.0)
+        # Trigger price is only for SL-L & SL-M orders. Market & Limit orders has only price.
+        if order_type == OrderType.SL_LIMIT:  # Stoploss-limit order
+            if is_fno == True:
+                limit_pct = SL_L_RANGE_OPTIONS
+            # elif oip.is_futures == True:
+            #    limit_pct = SL_L_RANGE_FUTURES
+            else:
+                limit_pct = SL_L_RANGE_OTHERS
 
-        limit_range = price * (limit_pct / 100)
-        limit_price = (
-            (price - limit_range)
-            if direction is Direction.LONG
-            else (price + limit_range)
-        )
-        logging.warning(f"direction {direction}")
-        logging.warning(f"limit_range {limit_range}")
-        logging.warning("limit_price " + str(limit_price))
-        return self.__get_rounddown_value_of_tick(limit_price, 0.05)
+            trigger_range = price * (limit_pct / 100)
+            trigger_price = (
+                (price - trigger_range)
+                if direction is Direction.LONG
+                else (price + trigger_range)
+            )
+        elif order_type == OrderType.SL_MARKET:  # Stoploss-market order
+            trigger_price = price
+
+        return self.__get_rounddown_value_of_tick(trigger_price, 0.05)
 
     def __get_rounddown_value_of_tick(self, price, tick_size):
         if price % tick_size == 0:
