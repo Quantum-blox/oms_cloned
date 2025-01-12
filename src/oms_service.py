@@ -99,7 +99,11 @@ async def stop_main_thread():
     print(f"OMS Service is STOPPED!")
 
 async def start_server():
-    config = uvicorn.Config(app=app, host=IP_CONFIG, port=PORT_CONFIG, loop='asyncio') #log_level="info",
+    config = uvicorn.Config(app=app, host=IP_CONFIG, port=PORT_CONFIG, loop='asyncio') #log_level="info",config
+    config.access_log = False
+    config.log_config = None
+    config.log_level = None
+    
     server = uvicorn.Server(config)
     await server.serve()
 
@@ -113,7 +117,7 @@ if __name__ == '__main__':
     parser.add_argument("-s", "--simulate",  action='store_true', help="enable/disable simulation order packets")
     args = parser.parse_args()
     
-    simulate = False
+    simulate = False #True
     if args.simulate:
         simulate = True
         print("OMS - Simulation enabled")
