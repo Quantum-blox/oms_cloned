@@ -30,6 +30,9 @@ class BaseOrderManager:
   def convertToBrokerDirection(self, direction):
     return direction
   
+  def get_ranges(self):
+    pass
+  
 class OrderResponse:
     def __init__(self, user, order=None, result=0, msg=''):
       self.user = user

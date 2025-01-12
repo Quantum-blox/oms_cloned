@@ -45,10 +45,10 @@ class ZerodhaRequest:
         self.callback = callback
         threading.Thread(target=self.__modify_order, args=params).start()
 
-    def modifyOrderTempAsync(self, user, params, callback):
+    def cancelOrderAsync(self, user, params, callback):
         self.user = user
         self.callback = callback
-        threading.Thread(target=self.__modify_order_temp, args=params).start()
+        threading.Thread(target=self.__cancel_order, args=params).start()
 
     def __place_order(self, oip: OrderInputParams):
         logging.warning("ZERODHA : Going to place order with params %s", oip)
@@ -235,26 +235,25 @@ class ZerodhaRequest:
                 self.callback(OrderResponse(self.user, msg=str(e)))
             # raise Exception(str(e))
 
-    def __modify_order_temp(self, order: Order):
-        logging.warning("Zerodha : Going to modify order")
+    def __cancel_order(self, order: Order):
+        logging.info("Going to cancel order %s", order.order_id)
         try:
-            order_id = self.kite_handle.modify_order(
-                variety=self.kite_handle.VARIETY_REGULAR,
-                order_id=order.order_id,
-                quantity=order.quantity,
-                price=order.price,
-                trigger_price=order.trigger_price,
-                order_type=order.order_type,
+            order_id = self.kite.cancel_order(
+                variety=self.kite.VARIETY_REGULAR, order_id=order.order_id
             )
-            logging.info("Order modified successfully for order_id = %s", order_id)
 
+            logging.info(
+                "Order cancelled successfully, order_id = %s", order_id
+            )
+            order.last_order_update_timestamp = Utils.getEpoch()
+            
             if self.callback != None:
                 self.callback(OrderResponse(self.user, order))
         except Exception as e:
-            logging.info("Order modify failed: %s", str(e))
+            logging.info("Order cancel failed: %s", str(e))
             if self.callback != None:
                 self.callback(OrderResponse(self.user, msg=str(e)))
-            # raise Exception(str(e))
+                
 
     def convertToBrokerProductType(self, product_type):
         if product_type == ProductType.MIS:
@@ -404,7 +403,18 @@ class ZerodhaOrderManager(BaseOrderManager):
         "CANCEL PENDING",
     }
 
-    TRADE_STATE_OPEN_WAITTIME = 5
+    # TRADE_STATE_OPEN_WAITTIME = 5
+    
+    # this defines, the percentage gap between trigger price and the limit price for options.
+    SL_L_RANGE_OPTIONS = 10
+    # this defines, the percentage gap between trigger price and the limit price for futures.
+    SL_L_RANGE_FUTURES = 5
+    # this defines, the percentage gap between trigger price and the limit price for futures.
+    SL_L_RANGE_OTHERS = 5
+    
+    # wait time for an order to be in TradeState.OPEN
+    TRADE_STATE_OPEN_WAITTIME = 3
+    POLL_INTERVAL = 0.5
 
     def __init__(self, user_session, handle):
         super().__init__("zerodha")
@@ -430,8 +440,8 @@ class ZerodhaOrderManager(BaseOrderManager):
             callback=response_callback,
         )  # Fire & Exit
 
-    def modifyOrderTemp(self, order: Order, response_callback):
-        ZerodhaRequest(self.kite).modifyOrderTempAsync(
+    def cancelOrder(self, order: Order, response_callback):
+        ZerodhaRequest(self.kite).cancelOrderAsync(
             self.user,
             params=[
                 order,
@@ -450,6 +460,10 @@ class ZerodhaOrderManager(BaseOrderManager):
             ],
             callback=response_callback,
         )  # Fire & Exit
+        
+        
+    def get_ranges(self):
+        return (ZerodhaOrderManager.SL_L_RANGE_OPTIONS, ZerodhaOrderManager.SL_L_RANGE_FUTURES, ZerodhaOrderManager.SL_L_RANGE_OTHERS)
 
     ############################ THESE NEED TO BE DISCSUSSED #############################################
     def modifyOrderToMarket(self, order: Order):
@@ -470,22 +484,6 @@ class ZerodhaOrderManager(BaseOrderManager):
             return order
         except Exception as e:
             logging.info("%s Order modify to market failed: %s", self.broker, str(e))
-            raise Exception(str(e))
-
-    def cancelOrder(self, order: Order):
-        logging.info("%s Going to cancel order %s", self.broker, order.order_id)
-        try:
-            order_id = self.kite.cancel_order(
-                variety=self.kite.VARIETY_REGULAR, order_id=order.order_id
-            )
-
-            logging.info(
-                "%s Order cancelled successfully, order_id = %s", self.broker, order_id
-            )
-            order.last_order_update_timestamp = Utils.getEpoch()
-            return order
-        except Exception as e:
-            logging.info("%s Order cancel failed: %s", self.broker, str(e))
             raise Exception(str(e))
 
     def fetchAndUpdateAllOrderDetails(self, orders):
