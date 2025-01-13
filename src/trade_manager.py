@@ -458,7 +458,7 @@ class TradeManager:
             trigger_range = price * (limit_pct / 100)
             trigger_price = (
                 (price - trigger_range)
-                if direction is Direction.LONG
+                if direction == Direction.LONG
                 else (price + trigger_range)
             )
         elif order_type == OrderType.SL_MARKET:  # Stoploss-market order
