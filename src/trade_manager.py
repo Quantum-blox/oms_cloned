@@ -135,6 +135,10 @@ class TradeManager:
                 )
                 if entry_order != None:
                     self.__modify_order(trade, entry_order)
+                else:
+                    self.logger.error(
+                        f"Error retrieving entry order for {trade.trade_id}"
+                    )
             else:
                 self.logger.error("Error retrieving trade details from live_store")
 
