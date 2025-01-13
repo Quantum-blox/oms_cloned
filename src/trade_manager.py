@@ -338,8 +338,6 @@ class TradeManager:
             _omp.newPrice = trade.target
             direction = TradeManager.__reverse_trade_direction(trade.direction)
 
-        _omp.newPrice = order.price
-
         # TODO:
         # 1. Global markets accept fractional lots. Needs to be revisted
         # 2. The order quantity can be changed by the trade,
