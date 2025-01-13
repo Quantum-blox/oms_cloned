@@ -108,7 +108,7 @@ class OrderStateMonitor:
             current_order_id = data["order_id"]
 
             if self.live_orders_pool.__contains__(current_order_id):
-                logging.error(
+                logging.info(
                     f"build_current_previous_orders order {current_order_id} Found ****** !"
                 )
                 prev_order: Order = self.live_orders_pool[current_order_id].order
@@ -149,10 +149,18 @@ class OrderStateMonitor:
     def is_order_exist(self, order: Order):
         return self.live_orders_pool.__contains__(order.order_id)
 
-    def get_order(self, trade_id, user_id, category:OrderCategory):
+    def get_order(self, trade_id, user_id, category: OrderCategory):
+        logging.info(f"trade_id {trade_id} user_id {user_id} category {category}")
         for id, order_state in self.live_orders_pool.items():
             live_order: Order = order_state.order
-            if live_order.trade_id == trade_id and live_order.user_id == user_id and live_order.category == category:
+            logging.info(
+                f"trade_id {live_order.trade_id} user_id {live_order.user_id} category {live_order.category}"
+            )
+            if (
+                live_order.trade_id == trade_id
+                and live_order.user_id == user_id
+                and live_order.category == category
+            ):
                 return live_order
         return None
 
