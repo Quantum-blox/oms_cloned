@@ -20,13 +20,16 @@ from order_state_monitor import OrderStateMonitor
 from utils import OrderStateUpdateMessage, noop_event_feeder
 from order_management.BaseOrderManager import OrderResponse, OrderExecutionState
 
+
 class TradeManager:
 
     def __init__(self, user_session, event_processor, order_manager):
         self.user = user_session
         self.event_processor = event_processor
         self.order_manager = order_manager
-        (self.range_options, self.range_futures, self.range_others) = self.order_manager.get_ranges()
+        (self.range_options, self.range_futures, self.range_others) = (
+            self.order_manager.get_ranges()
+        )
 
         self.user_id = self.user.getId()
         self.user_name = self.user.getName()
@@ -58,7 +61,9 @@ class TradeManager:
         if not self.user.isSubscribed(msg.strategy_name):
             return
 
-        self.logger.warning("{%s} user subcribed : %s", self.user_name, str(data.__dict__))
+        self.logger.warning(
+            "{%s} user subcribed : %s", self.user_name, str(data.__dict__)
+        )
         order_message = [self.user, msg]
         self.event_processor.put_message(order_message)
         # self.event_feeder({'account_id' : self.user_name, 'strategy_data' : data.__dict__})
@@ -132,13 +137,11 @@ class TradeManager:
                     self.__modify_order(trade, entry_order)
             else:
                 self.logger.error("Error retrieving trade details from live_store")
-                
+
         elif msg.msg_type == Msg.CANCEL_TRADE:
             trade = Trade()
             trade.load_from_dict(msg.trade)
-            self.order_state_monitor.update_trade(
-                trade
-            )  # update trade into live_store
+            self.order_state_monitor.update_trade(trade)  # update trade into live_store
             self.logger.info(
                 "Cancel request received for entry order..."
                 + str(self.user_id)
@@ -147,7 +150,11 @@ class TradeManager:
             )
 
             if trade != None:
-                order_types = [OrderCategory.SL_ORDER, OrderCategory.ENTRY_ORDER, OrderCategory.TARGET_ORDER]
+                order_types = [
+                    OrderCategory.SL_ORDER,
+                    OrderCategory.ENTRY_ORDER,
+                    OrderCategory.TARGET_ORDER,
+                ]
                 for _order_type in order_types:
                     live_order = self.order_state_monitor.get_order(
                         trade.trade_id, self.user_id, _order_type
@@ -239,7 +246,11 @@ class TradeManager:
         self.logger.warning("place_order %s" + trade.tradingsymbol)
 
         oip = OrderInputParams(
-            trade.tradingsymbol, self.user.getId(), trade.trade_id, trade.strategy_id
+            order_category,
+            trade.tradingsymbol,
+            self.user.getId(),
+            trade.trade_id,
+            trade.strategy_id,
         )
         oip.isFnO = trade.is_futures or trade.is_options
 
@@ -364,7 +375,7 @@ class TradeManager:
         else:
             self.logger.error(f"Error in modifying an order")  # : {order.order_id}")
             self.event_feeder({"ORDER_ERROR": response.message})
-                        
+
     def __cancel_order(self, order: Order):
         self.logger.info(
             f"Cancelling order_id : {order.order_id} | order_category : {order.category}"
@@ -415,16 +426,21 @@ class TradeManager:
             osp.price = best_price
             self.logger.warning(
                 "****** MODIFY ORDER CALL ******"
-            )  #: New order parameters : ' + str(osp.__dict__))        
-            _omp = OrderModifyParams(price=osp.price, order_type=osp.order_type, quantity=osp.quantity, trigger_price=osp.trigger_price)            
+            )  #: New order parameters : ' + str(osp.__dict__))
+            _omp = OrderModifyParams(
+                price=osp.price,
+                order_type=osp.order_type,
+                quantity=osp.quantity,
+                trigger_price=osp.trigger_price,
+            )
             self.order_manager.modifyOrder(
                 osp, _omp, self.__modify_order_response_handler
             )  # ASYNC
-            
-    ###### ORDER-MONITOR-PROCESSOR THREAD ######    
-    
+
+    ###### ORDER-MONITOR-PROCESSOR THREAD ######
+
     ###### UTILITY FUNCTIONS ######
-    
+
     def __reverse_trade_direction(direction):
         return Direction.LONG if direction == Direction.SHORT else Direction.SHORT
 
@@ -433,11 +449,11 @@ class TradeManager:
         # Trigger price is only for SL-L & SL-M orders. Market & Limit orders has only price.
         if order_type == OrderType.SL_LIMIT:  # Stoploss-limit order
             if is_fno == True:
-                limit_pct = self.range_options #SL_L_RANGE_OPTIONS
+                limit_pct = self.range_options  # SL_L_RANGE_OPTIONS
             # elif oip.is_futures == True:
             #    limit_pct = self.range_futures #SL_L_RANGE_FUTURES
             else:
-                limit_pct = self.range_others #SL_L_RANGE_OTHERS
+                limit_pct = self.range_others  # SL_L_RANGE_OTHERS
 
             trigger_range = price * (limit_pct / 100)
             trigger_price = (
@@ -462,7 +478,6 @@ class TradeManager:
         else:
             return (price // tick_size) + 1 * tick_size
 
-    
     def __get_best_bid(self, data, level):
         return (
             data["depth"]["buy"][level]["price"],
@@ -474,6 +489,5 @@ class TradeManager:
             data["depth"]["sell"][level]["price"],
             data["depth"]["sell"][level]["quantity"],
         )
-        
-    ###### UTILITY FUNCTIONS ######
 
+    ###### UTILITY FUNCTIONS ######
