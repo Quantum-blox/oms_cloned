@@ -5,6 +5,7 @@ from qb_utilities.constants.OrderCategory import OrderCategory
 from qb_utilities.constants.OrderStatus import OrderStatus
 from qb_utilities.users.user import User
 from settings import *
+import copy
 
 from datetime import datetime
 import logging
@@ -124,11 +125,20 @@ class OrderStateMonitor:
                 # SELECT BASED ON USER_ID & TRADE_ID
 
                 for tid, trade in self.live_trades_pool.items():
-                    if tid[-20:] == data["tag"]:
+                    catgery_id = data["tag"][0] if data["tag"] != None else ""
+                    trade_id = data["tag"][-12:] if data["tag"] != None else ""
+                    if tid[-12:] == trade_id:
                         curent_order = Order()
                         curent_order.load_from_dict(data)
                         curent_order.strategy_id = trade.strategy_id
                         curent_order.trade_id = tid
+                        if catgery_id == "e":
+                            curent_order.category = OrderCategory.ENTRY_ORDER
+                        elif catgery_id == "s":
+                            curent_order.category = OrderCategory.SL_ORDER
+                        elif catgery_id == "t":
+                            curent_order.category = OrderCategory.TARGET_ORDER
+                            
                         self.live_orders_pool.setdefault(
                             curent_order.order_id,
                             OrderState(user_session, curent_order, is_market_order),
@@ -153,7 +163,7 @@ class OrderStateMonitor:
         for id, order_state in self.live_orders_pool.items():
             live_order: Order = order_state.order
             if live_order.trade_id == trade_id and live_order.user_id == user_id and live_order.category == category:
-                return live_order
+                return copy.deepcopy(live_order)
         return None
 
     def add_trade(self, new_trade: Trade):

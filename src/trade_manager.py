@@ -239,7 +239,7 @@ class TradeManager:
         self.logger.warning("place_order %s" + trade.tradingsymbol)
 
         oip = OrderInputParams(
-            trade.tradingsymbol, self.user.getId(), trade.trade_id, trade.strategy_id
+            order_category, trade.tradingsymbol, self.user.getId(), trade.trade_id, trade.strategy_id
         )
         oip.isFnO = trade.is_futures or trade.is_options
 

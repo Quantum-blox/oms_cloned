@@ -54,11 +54,6 @@ class ZerodhaRequest:
         logging.warning("ZERODHA : Going to place order with params %s", oip)
         logging.info(f"#### {self.kite_handle} ####")
         try:
-            if oip.order_type == OrderType.SL_LIMIT:
-                logging.info(
-                    f"#### SL_ORDER_PLACEMENT ********************************************************************"
-                )
-                # oip.trigger_price = 1.0
             order_id = self.kite_handle.place_order(
                 variety=self.kite_handle.VARIETY_REGULAR,
                 exchange=self.kite_handle.EXCHANGE_NFO,  # if oip.isFnO == True else self.kite_handle.EXCHANGE_NSE,
@@ -68,12 +63,8 @@ class ZerodhaRequest:
                 price=oip.price,
                 trigger_price=oip.trigger_price,
                 product=self.kite_handle.PRODUCT_MIS,
-                order_type=self.convertToBrokerOrderType(oip.order_type),
-                tag=(
-                    str(oip.trade_id[-20:])
-                    if len(oip.trade_id) > 20
-                    else str(oip.trade_id)
-                ),
+                order_type=self.convertToBrokerOrderType(oip.order_type),                
+                tag=(str(oip.category[0]) + str(oip.trade_id[-12:])),
             )
             order = Order(oip)
             order.order_id = order_id
@@ -94,13 +85,6 @@ class ZerodhaRequest:
     def __order_update(self, order_previous: Order, order_current: Order):
         result = 0
         logging.warning("Going to UPDATE order with params")
-
-        # Review-Hari: Is this if condition for testing?
-
-        if order_current.order_status == OrderStatus.OPEN:
-            logging.warning(
-                f"Order ID {order_current.order_id} OPEN ******************************************************************************************************"
-            )
 
         if order_previous != None:
             order_updated = order_previous
