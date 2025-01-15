@@ -138,7 +138,7 @@ class OrderStateMonitor:
                             curent_order.category = OrderCategory.SL_ORDER
                         elif catgery_id == "t":
                             curent_order.category = OrderCategory.TARGET_ORDER
-                            
+
                         self.live_orders_pool.setdefault(
                             curent_order.order_id,
                             OrderState(user_session, curent_order, is_market_order),
@@ -160,12 +160,12 @@ class OrderStateMonitor:
         return self.live_orders_pool.__contains__(order.order_id)
 
     def get_order(self, trade_id, user_id, category: OrderCategory):
-        logging.info(f"trade_id {trade_id} user_id {user_id} category {category}")
+        # logging.info(f"trade_id {trade_id} user_id {user_id} category {category}")
         for id, order_state in self.live_orders_pool.items():
             live_order: Order = order_state.order
-            logging.info(
-                f"trade_id {live_order.trade_id} user_id {live_order.user_id} category {live_order.category}"
-            )
+            # logging.info(
+            #     f"trade_id {live_order.trade_id} user_id {live_order.user_id} category {live_order.category}"
+            # )
             if (
                 live_order.trade_id == trade_id
                 and live_order.user_id == user_id

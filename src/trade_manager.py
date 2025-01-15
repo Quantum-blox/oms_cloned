@@ -254,7 +254,7 @@ class TradeManager:
             trade.tradingsymbol,
             self.user.getId(),
             trade.trade_id,
-            trade.strategy_id
+            trade.strategy_id,
         )
         oip.isFnO = trade.is_futures or trade.is_options
 
