@@ -147,30 +147,61 @@ class TradeManager:
             trade.load_from_dict(msg.trade)
             self.order_state_monitor.update_trade(trade)  # update trade into live_store
             self.logger.info(
-                "Cancel request received for entry order..."
+                "Cancel trade request received from MLE for entry order..."
                 + str(self.user_id)
                 + " "
                 + str(trade.trade_id)
             )
 
             if trade != None:
-                order_types = [
-                    OrderCategory.SL_ORDER,
-                    OrderCategory.ENTRY_ORDER,
-                    OrderCategory.TARGET_ORDER,
-                ]
-                for _order_type in order_types:
-                    live_order = self.order_state_monitor.get_order(
-                        trade.trade_id, self.user_id, _order_type
-                    )
-                    if live_order != None:
-                        self.__cancel_order(live_order)
+                entry_order: Order = self.order_state_monitor.get_order(trade.trade_id, self.user_id, OrderCategory.ENTRY_ORDER)
+                sl_order: Order = self.order_state_monitor.get_order(trade.trade_id, self.user_id, OrderCategory.SL_ORDER) 
+                target_order: Order = self.order_state_monitor.get_order(trade.trade_id, self.user_id, OrderCategory.TARGET_ORDER)
+                
+                if entry_order != None:
+                    if entry_order.order_status == OrderStatus.COMPLETE:
+                        if sl_order != None and (sl_order.order_status == OrderStatus.OPEN or sl_order.order_status == OrderStatus.TRIGGER_PENDING):
+                            print(f"Sending SL order {sl_order.order_id} for completions")
+                            self.order_state_monitor.trigger_completion(sl_order)
+                        if target_order != None and (target_order.order_status == OrderStatus.OPEN or target_order.order_status == OrderStatus.TRIGGER_PENDING):
+                            print(f"Sending TARGET order {target_order.order_id} for cancellation")
+                            self.__cancel_order(target_order)
+                            
+                    elif entry_order.order_status == OrderStatus.TRIGGER_PENDING:
+                            print(f"Sending TARGET order {entry_order.order_id} for cancellation")
+                            self.__cancel_order(entry_order)                    
+                    
             else:
                 self.logger.error("Error retrieving trade details from live_store")
+                
+        elif msg.msg_type == Msg.CANCEL_ORDER:
+            cancel_order_id = msg.data
+            self.logger.info(f"Cancel request received for order_id {cancel_order_id} by Q-BLOX")
+            cancel_order: Order = self.order_state_monitor.get_order_by_id(cancel_order_id)
+            self.__cancel_order_trigger(cancel_order)
 
         elif msg.msg_type == Msg.BROKER_ORDER_UPDATE:
             self.logger.info(f"Received new update for the order user {self.user_id}")
             self.__process_order_update(msg.data)
+            
+    def __cancel_order_trigger(self, cancel_order: Order):
+            entry_order: Order = cancel_order
+            if cancel_order.category != OrderCategory.ENTRY_ORDER:
+                entry_order: Order = self.order_state_monitor.get_order(cancel_order.trade_id, cancel_order.user_id, OrderCategory.ENTRY_ORDER)            
+            
+            if entry_order.order_status == OrderStatus.COMPLETE:
+                print(f"Cancelling only {cancel_order.category} order {cancel_order.order_id}") # Covers both SL & TARGET order                 
+                if cancel_order.category == OrderCategory.SL_ORDER:
+                    self.event_feeder({"ORDER_INFO": f"Trade {cancel_order.trade_id} is orphaned - SL ORDER CANCELLED - HIGH RISK"})
+                    self.__cancel_order(cancel_order)
+                elif cancel_order.category == OrderCategory.TARGET_ORDER:
+                    self.event_feeder({"ORDER_INFO": f"Trade {cancel_order.trade_id} is orphaned - TARGET ORDER CANCELLED FROM BROKER"})
+                    self.__cancel_order(cancel_order)
+                    
+            elif entry_order.order_status == OrderStatus.TRIGGER_PENDING:
+                    print(f"Sending ENTRY order {entry_order.order_id} for cancellation from {entry_order.order_status}")
+                    self.__cancel_order(entry_order)  
+        
 
     def __process_order_update(self, data):
         current_order, prev_order = (

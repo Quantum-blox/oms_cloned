@@ -173,6 +173,11 @@ class OrderStateMonitor:
             ):
                 return copy.deepcopy(live_order)
         return None
+    
+    def get_order_by_id(self, order_id):
+        if self.live_orders_pool.__contains__(order_id):
+            return self.live_orders_pool[order_id].order
+        return None
 
     def add_trade(self, new_trade: Trade):
         self.live_trades_pool.setdefault(new_trade.trade_id, new_trade)
@@ -191,6 +196,10 @@ class OrderStateMonitor:
             self.running_loop.create_task(
                 self.orders_handler_queue.put((user_session, order, is_market_order))
             )
+    
+    def trigger_completion(self, order):
+        if self.live_orders_pool.__contains__(order.order_id):
+            self.live_orders_pool[order.order_id].enable_waittime_check()
 
     def update_to_bidask(self, order):
         if self.live_orders_pool.__contains__(order.order_id):
