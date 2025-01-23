@@ -39,7 +39,12 @@ class OrderState(object):
         if tokens.__contains__(str(self.order.instrument_token)):
             tick_data = tokens[str(self.order.instrument_token)]
         else:
-            logging.warning(f"{self.order.instrument_token} intrument-token NOT found!")            
+            token_str = ""
+            for token,_ in tokens.items():
+                token_str += token + ", "
+                
+            logging.warning(f"{self.order.instrument_token} intrument-token NOT found!")     
+            logging.warning(f"token are in OMS: {token_str}")         
             return
         
         delta = (datetime.now() - self.order_timestamp).total_seconds()
