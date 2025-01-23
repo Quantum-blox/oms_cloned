@@ -222,8 +222,8 @@ class ZerodhaRequest:
     def __cancel_order(self, order: Order):
         logging.info("Going to cancel order %s", order.order_id)
         try:
-            order_id = self.kite.cancel_order(
-                variety=self.kite.VARIETY_REGULAR, order_id=order.order_id
+            order_id = self.kite_handle.cancel_order(
+                variety=self.kite_handle.VARIETY_REGULAR, order_id=order.order_id
             )
 
             logging.info(
