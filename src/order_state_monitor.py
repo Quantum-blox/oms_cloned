@@ -35,7 +35,13 @@ class OrderState(object):
         self.enable_check = True
         self.order_timestamp = datetime.now()
 
-    def waittime_passed_check(self, tick_data):
+    def waittime_passed_check(self, tokens):
+        if tokens.__contains__(str(self.order.instrument_token)):
+            tick_data = tokens[str(self.order.instrument_token)]
+        else:
+            logging.warning(f"{self.order.instrument_token} intrument-token NOT found!")            
+            return
+        
         delta = (datetime.now() - self.order_timestamp).total_seconds()
         if delta > TRADE_STATE_OPEN_WAITTIME:
             self.user.getTradeManager().order_waittime_passed(
@@ -266,9 +272,7 @@ class OrderStateMonitor:
             try:
                 for id, order_state in self.live_orders_pool.items():
                     if order_state.enable_check:
-                        if self.orders_instrument_token.__contains__(str(order_state.order.instrument_token)):
-                            tick_data = self.orders_instrument_token[str(order_state.order.instrument_token)]
-                            order_state.waittime_passed_check(tick_data)
+                        order_state.waittime_passed_check(self.orders_instrument_token)
             except Exception as err:
                 logging.error(
                     f"OrderMonitorProcessor loop exception - {err=}, {type(err)=}"
