@@ -41,7 +41,7 @@ class OrderState(object):
         else:
             token_str = ""
             for token,_ in tokens.items():
-                token_str += token + ", "
+                token_str += str(token) + ", "
                 
             logging.warning(f"{self.order.instrument_token} intrument-token NOT found!")     
             logging.warning(f"token are in OMS: {token_str}")         

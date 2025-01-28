@@ -147,7 +147,7 @@ class TradeManager:
             trade.load_from_dict(msg.trade)
             self.order_state_monitor.update_trade(trade)  # update trade into live_store
             self.logger.info(
-                "Cancel trade request received from MLE for entry order..."
+                "Cancel trade request received from MLE ..."
                 + str(self.user_id)
                 + " "
                 + str(trade.trade_id)
@@ -168,7 +168,7 @@ class TradeManager:
                             self.__cancel_order(target_order)
                             
                     elif entry_order.order_status == OrderStatus.TRIGGER_PENDING:
-                            self.logger.info(f"Sending TARGET order {entry_order.order_id} for cancellation")
+                            self.logger.info(f"Sending ENTRY order {entry_order.order_id} for cancellation")
                             self.__cancel_order(entry_order)  
                 else:
                     self.logger.info(f"NO Entry order found for trade_id {trade.trade_id} for cancellation")                
