@@ -87,7 +87,9 @@ class OrderStateMonitor:
         ## There will be broker related issues in the future - NEED TO BE REFACTORED
         live_orders = Order.get_all_live_orders()
 
-        for live_order in live_orders:
+        logging.warning(f"Total live orders {len(live_orders)}")        
+        for idx, live_order in enumerate(live_orders):
+            logging.warning(f"Loading live_order {idx} :  {live_order.order_id}")
             live_order: Order = live_order
             self.live_orders_pool.setdefault(
                 live_order.order_id,
@@ -101,7 +103,7 @@ class OrderStateMonitor:
             live_trade = Trade.get_live_trade_object_from_orderid(live_order.order_id)
             if live_trade != None:
                 self.live_trades_pool.setdefault(live_trade.trade_id, live_trade)
-
+                
         for id, order_state in self.live_orders_pool.items():
             if (
                 order_state.order.instrument_token != None
@@ -111,7 +113,7 @@ class OrderStateMonitor:
                     str(order_state.order.instrument_token), None
                 )
 
-        logging.warning(f"live_orders_loaded" + str(self.live_orders_pool))
+        # logging.warning(f"live_orders_loaded" + str(self.live_orders_pool))
 
     def build_current_previous_orders(self, user_session, data, is_market_order):
         try:

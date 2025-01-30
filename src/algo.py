@@ -622,6 +622,16 @@ class Algo:
         else:
             logging.warn("user {0} not found!".format(uname))
             return False
+        
+    async def userPostHandler(self, data): # from UI only cancel is implemented now other implementation need to be added later
+        uname = data["user_id"]
+        if uname in self.user_manager:
+            user_session = self.user_manager[uname]
+            user_session.getTradeManager().user_cancel_order(data)
+            return True
+        else:
+            logging.warn("user {0} not found!".format(uname))
+            return False
 
     def event_feeder(self, data):
         if self.running_loop.is_running():

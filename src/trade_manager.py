@@ -17,7 +17,7 @@ from qb_utilities.trade.trade import Trade
 from qb_utilities.utils.utils import Utils
 from qb_utilities.logger import log
 from order_state_monitor import OrderStateMonitor
-from utils import OrderStateUpdateMessage, noop_event_feeder
+from utils import OrderStateUpdateMessage, OrderCancelMessage, noop_event_feeder, CancelType
 from order_management.BaseOrderManager import OrderResponse, OrderExecutionState
 
 
@@ -73,6 +73,10 @@ class TradeManager:
         order_state_message = [self.user, OrderStateUpdateMessage(data)]
         self.event_processor.put_message(order_state_message)
         # self.logger.warning(data)
+        
+    def user_cancel_order(self, data):
+        order_state_message = [self.user, OrderCancelMessage(data, CancelType.SINGLE)]
+        self.event_processor.put_message(order_state_message)
 
     ###### EVENT-PROCESSOR THREAD ######
     def handle_order_events(self, msg):
@@ -176,33 +180,42 @@ class TradeManager:
             else:
                 self.logger.error("Error retrieving trade details from live_store")
                 
-        elif msg.msg_type == Msg.CANCEL_ORDER:
-            cancel_order_id = msg.data
-            self.logger.info(f"Cancel request received for order_id {cancel_order_id} by Q-BLOX")
-            cancel_order: Order = self.order_state_monitor.get_order_by_id(cancel_order_id)
-            self.__cancel_order_trigger(cancel_order)
+        elif msg.msg_type == Msg.CANCEL_ORDER:  
+            msg: OrderCancelMessage = msg          
+            if msg.cancel_type == CancelType.SINGLE:
+                cancel_order_id = msg.data['order_id']                
+                self.logger.info(f"Cancel request received for order_id {cancel_order_id} by Q-BLOX")
+                cancel_order: Order = self.order_state_monitor.get_order_by_id(cancel_order_id)
+                self.__cancel_order_trigger(cancel_order)
+            elif msg.cancel_type == CancelType.USER:
+                user = self.user_id
+                # Cancel all orders belongs to that user 
+            elif msg.cancel_type == CancelType.STRATEGY:
+                strategy = msg.data['strategy_id']
+                # Cancel all orders belongs to that strategy                 
 
         elif msg.msg_type == Msg.BROKER_ORDER_UPDATE:
             self.logger.info(f"Received new update for the order user {self.user_id}")
             self.__process_order_update(msg.data)
             
     def __cancel_order_trigger(self, cancel_order: Order):
-            entry_order: Order = cancel_order
-            if cancel_order.category != OrderCategory.ENTRY_ORDER:
-                entry_order: Order = self.order_state_monitor.get_order(cancel_order.trade_id, cancel_order.user_id, OrderCategory.ENTRY_ORDER)            
-            
-            if entry_order.order_status == OrderStatus.COMPLETE:
-                self.logger.info(f"Cancelling only {cancel_order.category} order {cancel_order.order_id}") # Covers both SL & TARGET order                 
-                if cancel_order.category == OrderCategory.SL_ORDER:
-                    self.event_feeder({"ORDER_INFO": f"Trade {cancel_order.trade_id} is orphaned - SL ORDER CANCELLED - HIGH RISK"})
-                    self.__cancel_order(cancel_order)
-                elif cancel_order.category == OrderCategory.TARGET_ORDER:
-                    self.event_feeder({"ORDER_INFO": f"Trade {cancel_order.trade_id} is orphaned - TARGET ORDER CANCELLED FROM BROKER"})
-                    self.__cancel_order(cancel_order)
-                    
-            elif entry_order.order_status == OrderStatus.TRIGGER_PENDING:
-                    self.logger.info(f"Sending ENTRY order {entry_order.order_id} for cancellation from {entry_order.order_status}")
-                    self.__cancel_order(entry_order)  
+        self.logger.info(f"Cancel order trigger entered ...")
+        entry_order: Order = cancel_order
+        if cancel_order.category != OrderCategory.ENTRY_ORDER:
+            entry_order: Order = self.order_state_monitor.get_order(cancel_order.trade_id, cancel_order.user_id, OrderCategory.ENTRY_ORDER)            
+        
+        if entry_order.order_status == OrderStatus.COMPLETE:
+            self.logger.info(f"Cancelling only {cancel_order.category} order {cancel_order.order_id}") # Covers both SL & TARGET order                 
+            if cancel_order.category == OrderCategory.SL_ORDER:
+                self.event_feeder({"ORDER_INFO": f"Trade {cancel_order.trade_id} is orphaned - SL ORDER CANCELLED - HIGH RISK"})
+                self.__cancel_order(cancel_order)
+            elif cancel_order.category == OrderCategory.TARGET_ORDER:
+                self.event_feeder({"ORDER_INFO": f"Trade {cancel_order.trade_id} is orphaned - TARGET ORDER CANCELLED FROM BROKER"})
+                self.__cancel_order(cancel_order)
+                
+        elif entry_order.order_status == OrderStatus.TRIGGER_PENDING:
+                self.logger.info(f"Sending ENTRY order {entry_order.order_id} for cancellation from {entry_order.order_status}")
+                self.__cancel_order(entry_order)  
         
 
     def __process_order_update(self, data):
