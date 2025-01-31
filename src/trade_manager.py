@@ -213,7 +213,7 @@ class TradeManager:
                 self.event_feeder({"ORDER_INFO": f"Trade {cancel_order.trade_id} is orphaned - TARGET ORDER CANCELLED FROM BROKER"})
                 self.__cancel_order(cancel_order)
                 
-        elif entry_order.order_status == OrderStatus.TRIGGER_PENDING:
+        elif entry_order.order_status == OrderStatus.TRIGGER_PENDING or entry_order.order_status == OrderStatus.OPEN:
                 self.logger.info(f"Sending ENTRY order {entry_order.order_id} for cancellation from {entry_order.order_status}")
                 self.__cancel_order(entry_order)  
         
