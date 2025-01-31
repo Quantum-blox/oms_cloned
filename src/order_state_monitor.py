@@ -21,6 +21,7 @@ class OrderState(object):
         self.order = order
         self.order_timestamp = datetime.now()
         self.enable_check = False
+        self.is_limit_order = False
 
     def update(self, updated_order: Order):
         if updated_order.order_status == OrderStatus.CREATED:
@@ -30,9 +31,10 @@ class OrderState(object):
         self.order = updated_order
         self.order_timestamp = datetime.now()        
 
-    def enable_waittime_check(self):
+    def enable_monitoring(self, is_limit_order=False):
         self.enable_check = True
         self.order_timestamp = datetime.now()
+        self.is_limit_order = is_limit_order
 
     def waittime_passed_check(self, tokens):
         if tokens.__contains__(str(self.order.instrument_token)):
@@ -46,10 +48,13 @@ class OrderState(object):
             logging.warning(f"token are in OMS: {token_str}")         
             return
         
-        delta = (datetime.now() - self.order_timestamp).total_seconds()
-        if delta > TRADE_STATE_OPEN_WAITTIME:
-            self.user.getTradeManager().order_waittime_passed(self.order, tick_data)
-            self.order_timestamp = datetime.now()
+        if self.is_limit_order:
+            self.user.getTradeManager().limit_order_handler(self.order, tick_data)
+        else:
+            delta = (datetime.now() - self.order_timestamp).total_seconds()
+            if delta > TRADE_STATE_OPEN_WAITTIME:
+                self.user.getTradeManager().order_waittime_passed(self.order, tick_data)
+                self.order_timestamp = datetime.now()
 
         if self.order.order_status in TERMINAL_STATES:
             self.enable_check = False
@@ -203,20 +208,23 @@ class OrderStateMonitor:
     
     def trigger_completion(self, order):
         self.update_to_market(order)
-        # if self.live_orders_pool.__contains__(order.order_id):
-        #     self.live_orders_pool[order.order_id].enable_waittime_check()
+        
+    def enable_limit_order_monitoring(self, order):
+        if self.live_orders_pool.__contains__(order.order_id):            
+            self.live_orders_pool[order.order_id].update(order)
+            self.live_orders_pool[order.order_id].enable_monitoring(is_limit_order=True)
 
     def update_to_limit(self, order):
         if self.live_orders_pool.__contains__(order.order_id):            
             order.order_type = OrderType.LIMIT
             self.live_orders_pool[order.order_id].update(order)
-            self.live_orders_pool[order.order_id].enable_waittime_check()
+            self.live_orders_pool[order.order_id].enable_monitoring()
 
     def update_to_market(self, order):
         if self.live_orders_pool.__contains__(order.order_id):
             order.order_type = OrderType.MARKET
             self.live_orders_pool[order.order_id].update(order)
-            self.live_orders_pool[order.order_id].enable_waittime_check()
+            self.live_orders_pool[order.order_id].enable_monitoring()
 
     def save(self, order):
         if self.running_loop.is_running():

@@ -252,13 +252,12 @@ class TradeManager:
                     self.order_state_monitor.update_to_market(order)
                 elif (response.result == OrderExecutionState.LIMIT_ORDER):
                     self.logger.info(f"The order {order.order_id} is a LIMIT ORDER so follow limit order excution flow..")
+                    self.order_state_monitor.enable_limit_order_monitoring(order)
                 elif (response.result == OrderExecutionState.MARKET_ORDER):
-                    self.logger.info(f"The order {order.order_id} is a MARKET ORDER so follow limit order excution flow..")
-                    # self.order_state_monitor.trigger_completion(order) # as its a market order.
+                    self.logger.info(f"The order {order.order_id} is a MARKET ORDER so do nothing")
                 else:
                     self.logger.info(f"Order execution -  DO NOTHING STATE !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!! REVISIT THE ORDER FLOW")
 
-                # print('ORDER_UPDATE : ' + order.serialize())
                 self.event_feeder({"ORDER": order.serialize()})
                 # DB save order updates
                 self.order_state_monitor.save(order)
@@ -473,6 +472,25 @@ class TradeManager:
             self.order_manager.modifyOrder(
                 osp, _omp, self.__modify_order_response_handler
             )  # ASYNC
+            
+    def limit_order_handler(self, order: Order, tick_data):
+        self.logger.info("Entering limit order handler : " + str(order.order_id))
+        buy_check = lambda best_price, order_price: best_price <= order_price
+        sell_check = lambda best_price, order_price: best_price >= order_price
+        
+        if order.order_type == OrderType.LIMIT:            
+            check = (buy_check if order.transaction_type == "BUY" else sell_check)    
+            if order.transaction_type == "BUY":
+                best_price, qty = self.__get_best_bid(tick_data, level=0)
+            elif order.transaction_type == "SELL":
+                best_price, qty = self.__get_best_ask(tick_data, level=0)      
+            
+            if check(best_price, order.price):
+                self.logger.info(f"Best price found for the limit order is : {best_price}")
+                order.price = best_price
+                _omp = OrderModifyParams(price=order.price, order_type=order.order_type, quantity=order.quantity, trigger_price=order.trigger_price)
+                self.order_manager.modifyOrder(order, _omp, self.__modify_order_response_handler)  # ASYNC
+          
 
     ###### ORDER-MONITOR-PROCESSOR THREAD ######
 
