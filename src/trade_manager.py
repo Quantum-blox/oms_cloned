@@ -272,9 +272,9 @@ class TradeManager:
                         f"Initiating SL_ORDER placement for order : {order.order_id}"
                     )
                     sl_trade: Trade = self.order_state_monitor.get_trade(order)
-                    # if sl_trade.has_stoploss == True:
-                    self.logger.info(f"Entry order execution is complete / Now place SL order = {order.order_id}")
-                    self.__place_order(sl_trade, OrderCategory.SL_ORDER)
+                    if sl_trade.has_stoploss:
+                        self.logger.info(f"Entry order execution is complete / Now place SL order = {order.order_id}")
+                        self.__place_order(sl_trade, OrderCategory.SL_ORDER)
             else:
                 # Add some reference user id
                 self.logger.error(f"Order execution failed")
