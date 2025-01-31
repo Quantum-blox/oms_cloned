@@ -202,8 +202,9 @@ class OrderStateMonitor:
             )
     
     def trigger_completion(self, order):
-        if self.live_orders_pool.__contains__(order.order_id):
-            self.live_orders_pool[order.order_id].enable_waittime_check()
+        self.update_to_market(order)
+        # if self.live_orders_pool.__contains__(order.order_id):
+        #     self.live_orders_pool[order.order_id].enable_waittime_check()
 
     def update_to_limit(self, order):
         if self.live_orders_pool.__contains__(order.order_id):            
