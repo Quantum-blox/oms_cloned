@@ -220,9 +220,7 @@ class TradeManager:
 
     def __process_order_update(self, data):
         current_order, prev_order = (
-            self.order_state_monitor.build_current_previous_orders(
-                self.user, data, False
-            )
+            self.order_state_monitor.build_current_previous_orders(self.user, data)
         )
         if current_order != None:
             self.order_manager.process_order_update(
