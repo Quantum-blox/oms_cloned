@@ -243,27 +243,22 @@ class TradeManager:
                     + str(order.order_id)
                 )
                 if response.result == OrderExecutionState.COMPLETED_ORDER:
-                    self.logger.info(
-                        f"Order execution is complete for the order = {order.order_id}"
-                    )
+                    self.logger.info(f"Order execution is complete for the order = {order.order_id}")
                 elif response.result == OrderExecutionState.PARTIALLY_FILLED:
-                    self.logger.info(
-                        f"Order is being partially filled for the order = {order.order_id}"
-                    )
-                elif (
-                    response.result == OrderExecutionState.UPDATE_TO_BIDASK
-                ):  # update to bid/ask
-                    self.logger.info(
-                        f"Monitoring the order, {order.order_id} for filling it at best bid/ask"
-                    )
-                    self.order_state_monitor.update_to_bidask(order)
-                elif (
-                    response.result == OrderExecutionState.UPDATE_TO_MARKET
-                ):  # update to market
+                    self.logger.info(f"Order is being partially filled for the order = {order.order_id}")
+                elif (response.result == OrderExecutionState.UPDATE_TO_LIMIT):  # update to bid/ask
+                    self.logger.info(f"Monitoring the order, {order.order_id} for filling it at best bid/ask")
+                    self.order_state_monitor.update_to_limit(order)
+                elif (response.result == OrderExecutionState.UPDATE_TO_MARKET):  # update to market
                     self.logger.info(f"The order {order.order_id} is still open")
                     self.order_state_monitor.update_to_market(order)
+                elif (response.result == OrderExecutionState.LIMIT_ORDER):
+                    self.logger.info(f"The order {order.order_id} is a LIMIT ORDER so follow limit order excution flow..")
+                elif (response.result == OrderExecutionState.MARKET_ORDER):
+                    self.logger.info(f"The order {order.order_id} is a MARKET ORDER so follow limit order excution flow..")
+                    # self.order_state_monitor.trigger_completion(order) # as its a market order.
                 else:
-                    self.logger.info(f"Update Order - WORKING OK!!!")
+                    self.logger.info(f"Order execution -  DO NOTHING STATE !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!! REVISIT THE ORDER FLOW")
 
                 # print('ORDER_UPDATE : ' + order.serialize())
                 self.event_feeder({"ORDER": order.serialize()})
@@ -345,7 +340,7 @@ class TradeManager:
                 )
 
                 if not self.order_state_monitor.is_order_exist(order):
-                    self.order_state_monitor.put(self.user, order, False)
+                    self.order_state_monitor.put(self.user, order)
                     self.event_feeder({"ORDER": order.serialize()})
                     # DB_OPERATION SHOULD BE MOVED TO SEPARATE THREAD
                     # order.save()
@@ -450,26 +445,24 @@ class TradeManager:
     ###### EVENT-PROCESSOR THREAD ######
 
     ###### ORDER-MONITOR-PROCESSOR THREAD ######
-    def order_waittime_passed(self, order: Order, tick_data, is_market_order):
+    def order_waittime_passed(self, order: Order, tick_data):
         print("Order waittime passed  for order: " + str(order.order_id))
         osp = order
         if not osp.order_status in self.order_manager.TERMINAL_STATES:  # NEED REFACTOR
-            if tick_data is not None and not is_market_order:
-                self.logger.warning("Changing the order_type to LIMIT")
+            if osp.order_type == OrderType.LIMIT:
+                self.logger.warning("Executing LIMIT order from order_waittime_passed")
                 if osp.transaction_type == "BUY":
                     best_price, qty = self.__get_best_bid(tick_data, level=0)
                 elif osp.transaction_type == "SELL":
-                    best_price, qty = self.__get_best_ask(tick_data, level=0)
-                osp.order_type = OrderType.LIMIT
-            else:
-                self.logger.warning("Changing the order_type to MARKET")
+                    best_price, qty = self.__get_best_ask(tick_data, level=0)           
+            else: # else its a market order
+                self.logger.warning("Executing MARKET order from order_waittime_passed")
                 if tick_data is None:
                     self.logger.error(
                         f"Error getting tick data for the symbol {osp.tradingsymbol}"
                     )
-                # TODO: Hari to look into this. Make it market order?
                 best_price = 0.0
-                osp.order_type = OrderType.MARKET
+                # osp.order_type = OrderType.MARKET
 
             osp.price = best_price
             self.logger.warning(

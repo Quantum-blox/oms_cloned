@@ -45,7 +45,11 @@ class OrderExecutionState:
     COMPLETED_ORDER = 'COMPLETED_ORDER'
     PARTIALLY_FILLED = 'PARTIALLY_FILLED'
     UPDATE_TO_MARKET = "UPDATE_TO_MARKET"
-    UPDATE_TO_BIDASK = "UPDATE_TO_BIDASK"
+    UPDATE_TO_LIMIT = "UPDATE_TO_LIMIT"
+    LIMIT_ORDER = 'LIMIT_ORDER'
+    MARKET_ORDER = 'MARKET_ORDER'
+    DO_NOTHING = 'DO_NOTHING'   
+    
   
 # class OrderResponse:
 #     def __init__(self, success=False, order=None):

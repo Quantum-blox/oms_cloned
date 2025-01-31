@@ -83,7 +83,7 @@ class ZerodhaRequest:
             # raise KiteException(e)
 
     def __order_update(self, order_previous: Order, order_current: Order):
-        result = 0
+        result = OrderExecutionState.DO_NOTHING 
         logging.warning("Going to UPDATE order with params")
 
         if order_previous != None:
@@ -125,18 +125,21 @@ class ZerodhaRequest:
 
                 elif order_current.order_status == OrderStatus.OPEN:
 
-                    if (
-                        order_previous.order_status == OrderStatus.TRIGGER_PENDING
-                        or order_previous.order_status == OrderStatus.CREATED
-                    ):
-                        # If current status is OPEN and previous status is TRIGGER_PENDING it denotes that a trigger price
-                        # is hit and the market is changing to the state OPEN. While changing to OPEN it also converts the
-                        # SL_LIMIT order type to LIMIT.
+                    if (order_previous.order_status == OrderStatus.TRIGGER_PENDING or order_previous.order_status == OrderStatus.CREATED):
+                        
+                        if (order_previous.order_type == OrderType.SL_LIMIT):
+                            # If current status is OPEN and previous status is TRIGGER_PENDING it denotes that a trigger price
+                            # is hit and the market is changing to the state OPEN. While changing to OPEN it also converts the
+                            # SL_LIMIT order type to LIMIT.
 
-                        order_updated = self.check_for_updates_in_order_status(
-                            order_current, order_previous, True
-                        )
-                        result = OrderExecutionState.UPDATE_TO_BIDASK
+                            logging.info("Either Tranformed-LIMIT Order excution detected ... 3")
+                            order_updated = self.check_for_updates_in_order_status(order_current, order_previous, True)
+                            result = OrderExecutionState.UPDATE_TO_LIMIT
+                            
+                        elif (order_previous.order_type == OrderType.LIMIT and order_current.order_type == OrderType.LIMIT):
+                            logging.info("LIMIT Order excution detected ... 2")
+                            order_updated = self.check_for_updates_in_order_status(order_current, order_previous, True)
+                            result = OrderExecutionState.LIMIT_ORDER
 
                     elif order_previous.order_status == OrderStatus.OPEN:
 
@@ -146,9 +149,8 @@ class ZerodhaRequest:
                         # At that time status is changed to OPEN. Again if that new limit price is not filled for
                         # above said wait time the below routine should execute it in MARKET order.
 
-                        order_updated = self.check_for_updates_in_order_status(
-                            order_current, order_previous, True
-                        )
+                        logging.info("Either LIMIT/TranformedLIMIT Order excution detected ... 4")
+                        order_updated = self.check_for_updates_in_order_status(order_current, order_previous, True)
                         result = OrderExecutionState.UPDATE_TO_MARKET
 
                 elif order_current.order_status == OrderStatus.UPDATE:
@@ -186,6 +188,13 @@ class ZerodhaRequest:
                 ):
                     logging.error("Error thrown at exchange level!!!")
             else:
+                if order_updated.OrderType == OrderType.LIMIT and order_updated.category == OrderCategory.ENTRY_ORDER:
+                    logging.info("LIMIT Order excution detected ... 1")
+                    result = OrderExecutionState.LIMIT_ORDER 
+                elif order_updated.OrderType == OrderType.MARKET and order_updated.category == OrderCategory.ENTRY_ORDER:
+                    logging.info("Direct MARKET Order excution detected ... 5")
+                    result =  OrderExecutionState.MARKET_ORDER
+                                         
                 logging.warning(f"New order from Zerodha :  {order_updated.order_id}!!")
 
             if self.callback != None:
