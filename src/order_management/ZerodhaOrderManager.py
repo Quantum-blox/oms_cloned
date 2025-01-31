@@ -188,10 +188,10 @@ class ZerodhaRequest:
                 ):
                     logging.error("Error thrown at exchange level!!!")
             else:
-                if order_updated.OrderType == OrderType.LIMIT and order_updated.category == OrderCategory.ENTRY_ORDER:
+                if order_updated.order_type == OrderType.LIMIT and order_updated.category == OrderCategory.ENTRY_ORDER:
                     logging.info("LIMIT Order excution detected ... 1")
                     result = OrderExecutionState.LIMIT_ORDER 
-                elif order_updated.OrderType == OrderType.MARKET and order_updated.category == OrderCategory.ENTRY_ORDER:
+                elif order_updated.order_type == OrderType.MARKET and order_updated.category == OrderCategory.ENTRY_ORDER:
                     logging.info("Direct MARKET Order excution detected ... 5")
                     result =  OrderExecutionState.MARKET_ORDER
                                          
