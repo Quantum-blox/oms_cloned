@@ -276,7 +276,7 @@ class OrderStateMonitor:
                 for instrument_token in self.orders_instrument_token:
                     for tick_item in data:
                         if str(tick_item["instrument_token"]) == instrument_token:
-                            logging.info(f'Inserting tick data Key {instrument_token}')                            
+                            # logging.info(f'Inserting tick data Key {instrument_token}')                            
                             self.orders_instrument_token[instrument_token] = tick_item
                             break
 
