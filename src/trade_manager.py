@@ -475,21 +475,16 @@ class TradeManager:
             
     def limit_order_handler(self, order: Order, tick_data):
         self.logger.info("Entering limit order handler : " + str(order.order_id))
-        buy_check = lambda best_price, order_price: best_price <= order_price
-        sell_check = lambda best_price, order_price: best_price >= order_price
+        buy_check = lambda ltp, order_price: ltp <= order_price
+        sell_check = lambda ltp, order_price: ltp >= order_price        
+        ltprice = tick_data["last_price"]
         
-        if order.order_type == OrderType.LIMIT:            
-            check = (buy_check if order.transaction_type == "BUY" else sell_check)    
-            if order.transaction_type == "BUY":
-                best_price, qty = self.__get_best_bid(tick_data, level=0)
-            elif order.transaction_type == "SELL":
-                best_price, qty = self.__get_best_ask(tick_data, level=0)      
-            
-            if check(best_price, order.price):
-                self.logger.info(f"Best price found for the limit order is : {best_price}")
-                order.price = best_price
-                _omp = OrderModifyParams(price=order.price, order_type=order.order_type, quantity=order.quantity, trigger_price=order.trigger_price)
-                self.order_manager.modifyOrder(order, _omp, self.__modify_order_response_handler)  # ASYNC
+        if order.order_type == OrderType.LIMIT and ltprice != None:
+            check = (buy_check if order.transaction_type == "BUY" else sell_check)                
+            if check(ltprice, order.price):
+                self.logger.info(f"Best price found for the limit order is : {ltprice}")
+                self.order_state_monitor.move_limit_order_waittime_check(order)
+                
           
 
     ###### ORDER-MONITOR-PROCESSOR THREAD ######

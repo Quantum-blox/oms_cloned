@@ -213,6 +213,10 @@ class OrderStateMonitor:
         if self.live_orders_pool.__contains__(order.order_id):            
             self.live_orders_pool[order.order_id].update(order)
             self.live_orders_pool[order.order_id].enable_monitoring(is_limit_order=True)
+            
+    def move_limit_order_waittime_check(self, order):
+        if self.live_orders_pool.__contains__(order.order_id):
+            self.live_orders_pool[order.order_id].enable_monitoring(is_limit_order=False)# Should be set as False to exit from limit order monitoring to waittime pass check
 
     def update_to_limit(self, order):
         if self.live_orders_pool.__contains__(order.order_id):            
