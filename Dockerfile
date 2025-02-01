@@ -1,4 +1,6 @@
-FROM qb-base-utilities:latest
+ARG ECR_URL=fell-back
+
+FROM ${ECR_URL}/qb-live/base-image:latest
 
 RUN mkdir /app
 
