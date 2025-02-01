@@ -51,6 +51,7 @@ class OrderState(object):
         if self.is_limit_order:
             self.user.getTradeManager().limit_order_handler(self.order, tick_data)
         else:
+            logging.warning(f"LIMIT order {self.order.order_id} entered into waittime pass check - exited from monitoring") 
             delta = (datetime.now() - self.order_timestamp).total_seconds()
             if delta > TRADE_STATE_OPEN_WAITTIME:
                 self.user.getTradeManager().order_waittime_passed(self.order, tick_data)
