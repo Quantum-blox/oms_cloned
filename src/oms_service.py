@@ -59,7 +59,8 @@ class OMSClient():
                 
             @self.sio.on(UI2OMS_EVENT, namespace=OMS_NS)
             async def response(data):
-                print(f"Data Received from Server : {data}")          
+                print(f"Data Received from Server : {data}")
+                await uiRequestHandler(data)       
 
             @self.sio.on('disconnect', namespace=OMS_NS)
             async def disconnect():
@@ -87,7 +88,11 @@ async def webhook(request: Request):
         return {"Order Update": "OK"} 
     else:
         return {"Order Update": "ERROR"}     
-  
+
+async def uiRequestHandler(payload):
+    payload_json = json.loads(payload)
+    await Container.algo.userPostHandler(payload_json)  
+
 main_active = False       
 async def main_thread():
     while main_active:

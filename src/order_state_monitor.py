@@ -3,6 +3,7 @@ from qb_utilities.trade.trade import Trade
 from qb_utilities.orders.order import Order
 from qb_utilities.constants.OrderCategory import OrderCategory
 from qb_utilities.constants.OrderStatus import OrderStatus
+from qb_utilities.constants.OrderType import OrderType
 from qb_utilities.users.user import User
 from settings import *
 import copy
@@ -15,25 +16,25 @@ TERMINAL_STATES = {"COMPLETE", "CANCELLED", "REJECTED"}
 
 
 class OrderState(object):
-    def __init__(self, user_session, order: Order, is_market_order):
+    def __init__(self, user_session, order: Order):
         self.user = user_session
         self.order = order
-        self.is_market_order = is_market_order
         self.order_timestamp = datetime.now()
         self.enable_check = False
+        self.is_limit_order = False
 
-    def update(self, updated_order: Order, is_market_order):
+    def update(self, updated_order: Order):
         if updated_order.order_status == OrderStatus.CREATED:
             logging.warning("Racing condition order update  - so ignore it !!!")
             return
 
         self.order = updated_order
-        self.is_market_order = is_market_order
-        self.order_timestamp = datetime.now()
+        self.order_timestamp = datetime.now()        
 
-    def enable_waittime_check(self):
+    def enable_monitoring(self, is_limit_order=False):
         self.enable_check = True
         self.order_timestamp = datetime.now()
+        self.is_limit_order = is_limit_order
 
     def waittime_passed_check(self, tokens):
         if tokens.__contains__(str(self.order.instrument_token)):
@@ -41,20 +42,20 @@ class OrderState(object):
         else:
             token_str = ""
             for token,_ in tokens.items():
-                token_str += token + ", "
+                token_str += str(token) + ", "
                 
             logging.warning(f"{self.order.instrument_token} intrument-token NOT found!")     
             logging.warning(f"token are in OMS: {token_str}")         
             return
         
-        delta = (datetime.now() - self.order_timestamp).total_seconds()
-        if delta > TRADE_STATE_OPEN_WAITTIME:
-            self.user.getTradeManager().order_waittime_passed(
-                self.order,
-                tick_data,
-                self.is_market_order,
-            )
-            self.order_timestamp = datetime.now()
+        if self.is_limit_order:
+            self.user.getTradeManager().limit_order_handler(self.order, tick_data)
+        else:
+            logging.warning(f"LIMIT order {self.order.order_id} entered into waittime pass check - exited from monitoring") 
+            delta = (datetime.now() - self.order_timestamp).total_seconds()
+            if delta > TRADE_STATE_OPEN_WAITTIME:
+                self.user.getTradeManager().order_waittime_passed(self.order, tick_data)
+                self.order_timestamp = datetime.now()
 
         if self.order.order_status in TERMINAL_STATES:
             self.enable_check = False
@@ -87,21 +88,21 @@ class OrderStateMonitor:
         ## There will be broker related issues in the future - NEED TO BE REFACTORED
         live_orders = Order.get_all_live_orders()
 
-        for live_order in live_orders:
+        logging.warning(f"Total live orders {len(live_orders)}")        
+        for idx, live_order in enumerate(live_orders):
+            logging.warning(f"Loading live_order {idx} :  {live_order.order_id}")
             live_order: Order = live_order
             self.live_orders_pool.setdefault(
                 live_order.order_id,
                 OrderState(
                     self.user_manager[live_order.user_id],
-                    live_order,
-                    live_order.is_live,
-                ),
+                    live_order),
             )
 
             live_trade = Trade.get_live_trade_object_from_orderid(live_order.order_id)
             if live_trade != None:
                 self.live_trades_pool.setdefault(live_trade.trade_id, live_trade)
-
+                
         for id, order_state in self.live_orders_pool.items():
             if (
                 order_state.order.instrument_token != None
@@ -111,9 +112,9 @@ class OrderStateMonitor:
                     str(order_state.order.instrument_token), None
                 )
 
-        logging.warning(f"live_orders_loaded" + str(self.live_orders_pool))
+        # logging.warning(f"live_orders_loaded" + str(self.live_orders_pool))
 
-    def build_current_previous_orders(self, user_session, data, is_market_order):
+    def build_current_previous_orders(self, user_session, data):
         try:
             current_order_id = data["order_id"]
 
@@ -124,7 +125,7 @@ class OrderStateMonitor:
                 prev_order: Order = self.live_orders_pool[current_order_id].order
                 curent_order = Order()
                 curent_order.load_from_dict(data, prev_order)
-                self.live_orders_pool[current_order_id].update(curent_order, False)
+                self.live_orders_pool[current_order_id].update(curent_order)
                 return curent_order, prev_order
             else:  # SHOULD BE CHECKED
                 logging.error(
@@ -150,7 +151,7 @@ class OrderStateMonitor:
 
                         self.live_orders_pool.setdefault(
                             curent_order.order_id,
-                            OrderState(user_session, curent_order, is_market_order),
+                            OrderState(user_session, curent_order),
                         )  # ADD
                         if not self.orders_instrument_token.__contains__(
                             curent_order.instrument_token
@@ -200,25 +201,35 @@ class OrderStateMonitor:
             return self.live_trades_pool[order.trade_id]
         return None
 
-    def put(self, user_session, order, is_market_order):
+    def put(self, user_session, order):
         if self.running_loop.is_running():
             self.running_loop.create_task(
-                self.orders_handler_queue.put((user_session, order, is_market_order))
+                self.orders_handler_queue.put((user_session, order))
             )
     
     def trigger_completion(self, order):
+        self.update_to_market(order)
+        
+    def enable_limit_order_monitoring(self, order):
+        if self.live_orders_pool.__contains__(order.order_id):            
+            self.live_orders_pool[order.order_id].update(order)
+            self.live_orders_pool[order.order_id].enable_monitoring(is_limit_order=True)
+            
+    def move_limit_order_waittime_check(self, order):
         if self.live_orders_pool.__contains__(order.order_id):
-            self.live_orders_pool[order.order_id].enable_waittime_check()
+            self.live_orders_pool[order.order_id].enable_monitoring(is_limit_order=False)# Should be set as False to exit from limit order monitoring to waittime pass check
 
-    def update_to_bidask(self, order):
-        if self.live_orders_pool.__contains__(order.order_id):
-            self.live_orders_pool[order.order_id].update(order, False)
-            self.live_orders_pool[order.order_id].enable_waittime_check()
+    def update_to_limit(self, order):
+        if self.live_orders_pool.__contains__(order.order_id):            
+            order.order_type = OrderType.LIMIT
+            self.live_orders_pool[order.order_id].update(order)
+            self.live_orders_pool[order.order_id].enable_monitoring()
 
     def update_to_market(self, order):
         if self.live_orders_pool.__contains__(order.order_id):
-            self.live_orders_pool[order.order_id].update(order, True)
-            self.live_orders_pool[order.order_id].enable_waittime_check()
+            order.order_type = OrderType.MARKET
+            self.live_orders_pool[order.order_id].update(order)
+            self.live_orders_pool[order.order_id].enable_monitoring()
 
     def save(self, order):
         if self.running_loop.is_running():
@@ -230,11 +241,9 @@ class OrderStateMonitor:
             if feed != None:
                 data = feed
                 print("ORDER HANDELER QUEUE EXECUTED **** : " + str(data))
-                (user_session, order, is_market_order) = data
+                (user_session, order) = data
                 if self.live_orders_pool.__contains__(order.order_id):
-                    self.live_orders_pool[order.order_id].update(
-                        order, is_market_order
-                    )  # UPDATE
+                    self.live_orders_pool[order.order_id].update(order)  # UPDATE
                     if (
                         not self.orders_instrument_token.__contains__(
                             order.instrument_token
@@ -247,7 +256,7 @@ class OrderStateMonitor:
                         )
                 else:
                     self.live_orders_pool.setdefault(
-                        order.order_id, OrderState(user_session, order, is_market_order)
+                        order.order_id, OrderState(user_session, order)
                     )  # ADD
                     if (
                         not self.orders_instrument_token.__contains__(
@@ -268,6 +277,7 @@ class OrderStateMonitor:
                 for instrument_token in self.orders_instrument_token:
                     for tick_item in data:
                         if str(tick_item["instrument_token"]) == instrument_token:
+                            # logging.info(f'Inserting tick data Key {instrument_token}')                            
                             self.orders_instrument_token[instrument_token] = tick_item
                             break
 
