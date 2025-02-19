@@ -239,8 +239,7 @@ class OrderStateMonitor:
         while True:
             feed = await self.orders_handler_queue.get()
             if feed != None:
-                data = feed
-                print("ORDER HANDELER QUEUE EXECUTED **** : " + str(data))
+                data = feed                
                 (user_session, order) = data
                 if self.live_orders_pool.__contains__(order.order_id):
                     self.live_orders_pool[order.order_id].update(order)  # UPDATE
