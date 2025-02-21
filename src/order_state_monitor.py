@@ -153,11 +153,10 @@ class OrderStateMonitor:
                             curent_order.order_id,
                             OrderState(user_session, curent_order),
                         )  # ADD
-                        if not self.orders_instrument_token.__contains__(
-                            curent_order.instrument_token
-                        ):
+                        instrument_token = str(curent_order.instrument_token)
+                        if not self.orders_instrument_token.__contains__(instrument_token):
                             self.orders_instrument_token.setdefault(
-                                curent_order.instrument_token, None
+                                instrument_token, None
                             )
 
                 return curent_order, None
