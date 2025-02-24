@@ -220,11 +220,11 @@ class ZerodhaRequest:
             )
             logging.info("Order modified successfully for order_id = %s", order_id)
 
-            # Modifiy the order params in Memory 
-            order.quantity = omp.newQty
-            order.price = omp.newPrice
-            order.trigger_price = omp.newTriggerPrice
-            order.order_type = omp.newOrderType
+            # # Modifiy the order params in Memory 
+            # order.quantity = omp.newQty
+            # order.price = omp.newPrice
+            # order.trigger_price = omp.newTriggerPrice
+            # order.order_type = omp.newOrderType
 
             if self.callback != None:                
                 self.callback(OrderResponse(self.user, order))

@@ -45,7 +45,12 @@ class OrderState(object):
                 token_str += str(token) + ", "
                 
             logging.warning(f"{self.order.instrument_token} intrument-token NOT found!")     
-            logging.warning(f"token are in OMS: {token_str}")         
+            logging.warning(f"token are in OMS: {token_str}") 
+            
+            # THIS SHOULD BE REMOVED *************************************  BALA
+            self.enable_check = False
+            # THIS SHOULD BE REMOVED *************************************  BALA
+
             return
         
         if self.is_limit_order:
