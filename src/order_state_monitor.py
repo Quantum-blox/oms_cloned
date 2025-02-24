@@ -50,7 +50,6 @@ class OrderState(object):
             # THIS SHOULD BE REMOVED *************************************  BALA
             self.enable_check = False
             # THIS SHOULD BE REMOVED *************************************  BALA
-
             return
         
         if self.is_limit_order:
@@ -248,13 +247,14 @@ class OrderStateMonitor:
                 if self.live_orders_pool.__contains__(order.order_id):
                     self.live_orders_pool[order.order_id].update(order)  # UPDATE
                     instrument_token = str(order.instrument_token)
-                    if (not self.orders_instrument_token.__contains__(instrument_token)):
+                    if (not self.orders_instrument_token.__contains__(instrument_token) and instrument_token != "None"):
                         self.orders_instrument_token.setdefault(instrument_token, None)
                 else:
                     self.live_orders_pool.setdefault(order.order_id, OrderState(user_session, order))  # ADD
                     instrument_token = str(order.instrument_token)
-                    if (not self.orders_instrument_token.__contains__(instrument_token)):
+                    if (not self.orders_instrument_token.__contains__(instrument_token) and instrument_token != "None"):
                         self.orders_instrument_token.setdefault(instrument_token, None)
+
 
     async def run_ticker_handler(self):
         while True:
