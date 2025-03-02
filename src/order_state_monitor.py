@@ -45,7 +45,12 @@ class OrderState(object):
                 token_str += str(token) + ", "
                 
             logging.warning(f"{self.order.instrument_token} intrument-token NOT found!")     
-            logging.warning(f"token are in OMS: {token_str}")         
+            logging.warning(f"token are in OMS: {token_str}") 
+            
+            # THIS SHOULD BE REMOVED *************************************  BALA
+            self.enable_check = False
+            # THIS SHOULD BE REMOVED *************************************  BALA
+
             return
         
         if self.is_limit_order:
@@ -153,11 +158,10 @@ class OrderStateMonitor:
                             curent_order.order_id,
                             OrderState(user_session, curent_order),
                         )  # ADD
-                        if not self.orders_instrument_token.__contains__(
-                            curent_order.instrument_token
-                        ):
+                        instrument_token = str(curent_order.instrument_token)
+                        if not self.orders_instrument_token.__contains__(instrument_token):
                             self.orders_instrument_token.setdefault(
-                                curent_order.instrument_token, None
+                                instrument_token, None
                             )
 
                 return curent_order, None
@@ -243,30 +247,14 @@ class OrderStateMonitor:
                 (user_session, order) = data
                 if self.live_orders_pool.__contains__(order.order_id):
                     self.live_orders_pool[order.order_id].update(order)  # UPDATE
-                    if (
-                        not self.orders_instrument_token.__contains__(
-                            order.instrument_token
-                        )
-                        and order.instrument_token != "None"
-                        and order.instrument_token != None
-                    ):
-                        self.orders_instrument_token.setdefault(
-                            order.instrument_token, None
-                        )
+                    instrument_token = str(order.instrument_token)
+                    if (not self.orders_instrument_token.__contains__(instrument_token)):
+                        self.orders_instrument_token.setdefault(instrument_token, None)
                 else:
-                    self.live_orders_pool.setdefault(
-                        order.order_id, OrderState(user_session, order)
-                    )  # ADD
-                    if (
-                        not self.orders_instrument_token.__contains__(
-                            order.instrument_token
-                        )
-                        and order.instrument_token != "None"
-                        and order.instrument_token != None
-                    ):
-                        self.orders_instrument_token.setdefault(
-                            order.instrument_token, None
-                        )
+                    self.live_orders_pool.setdefault(order.order_id, OrderState(user_session, order))  # ADD
+                    instrument_token = str(order.instrument_token)
+                    if (not self.orders_instrument_token.__contains__(instrument_token)):
+                        self.orders_instrument_token.setdefault(instrument_token, None)
 
     async def run_ticker_handler(self):
         while True:

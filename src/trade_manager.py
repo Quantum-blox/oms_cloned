@@ -353,7 +353,7 @@ class TradeManager:
                 self.logger.error("Order placing error - KiteException!!!")
         except Exception as e:
             self.logger.error("Order place failed: %s", str(e))
-            self.event_feeder({"ORDER_ERROR": str(e)})
+            self.event_feeder({"ORDER_ERROR": self.user_name  + " : " + str(e)})
 
     def __modify_order(self, trade: Trade, order: Order):
         self.logger.info(
@@ -412,7 +412,7 @@ class TradeManager:
             self.order_state_monitor.save(order)
         else:
             self.logger.error(f"Error in modifying an order")  # : {order.order_id}")
-            self.event_feeder({"ORDER_ERROR": response.message})
+            self.event_feeder({"ORDER_ERROR": self.user_name  + " : " + response.message})
 
     def __cancel_order(self, order: Order):
         self.logger.info(
@@ -435,7 +435,7 @@ class TradeManager:
             self.order_state_monitor.save(order)
         else:
             self.logger.error(f"Error in cancelling an order")  # : {order.order_id}")
-            self.event_feeder({"ORDER_ERROR": response.message})
+            self.event_feeder({"ORDER_ERROR": self.user_name  + " : " + response.message})
 
     ###### EVENT-PROCESSOR THREAD ######
 
@@ -474,7 +474,7 @@ class TradeManager:
             )  # ASYNC
             
     def limit_order_handler(self, order: Order, tick_data):
-        self.logger.info("Entering limit order handler : " + str(order.order_id))
+        self.logger.info(self.user_name  + " : " + "Entering limit order handler : " + str(order.order_id))
         buy_check = lambda ltp, order_price: ltp <= order_price
         sell_check = lambda ltp, order_price: ltp >= order_price        
         ltprice = tick_data["last_price"]
