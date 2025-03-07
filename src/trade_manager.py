@@ -479,27 +479,11 @@ class TradeManager:
         sell_check = lambda ltp, order_price: ltp >= order_price        
         ltprice = tick_data["last_price"]
         
-        # if order.order_type == OrderType.LIMIT and ltprice != None:
-        #     check = (buy_check if order.transaction_type == "BUY" else sell_check)                
-        #     if check(ltprice, order.price):
-        #         self.logger.info(f"Best price found for the limit order is : {ltprice}")
-        #         self.order_state_monitor.move_limit_order_waittime_check(order) 
-
-        if order.order_type == OrderType.LIMIT:
-            if ltprice != None:
-                self.logger.info(f"LTP is {ltprice}")
-                check = (buy_check if order.transaction_type == "BUY" else sell_check)                
-                if check(ltprice, order.price):
-                    self.logger.info(f"Best price found for the limit order is : {ltprice}")
-                    self.order_state_monitor.move_limit_order_waittime_check(order)
-                else:
-                    self.logger.info(f"BUY/SELL check failed")
-            else:
-                self.logger.info(f"LTP is NONE")
-        else:
-            self.logger.info(f"Order is not a LIMIT Order")
-                       
-          
+        if order.order_type == OrderType.LIMIT and ltprice != None:
+            check = (buy_check if order.transaction_type == "BUY" else sell_check)                
+            if check(ltprice, order.price):
+                self.logger.info(f"Best price found for the limit order is : {ltprice}")
+                self.order_state_monitor.move_limit_order_waittime_check(order) 
 
     ###### ORDER-MONITOR-PROCESSOR THREAD ######
 
