@@ -1,4 +1,5 @@
 import asyncio
+import threading
 from qb_utilities.trade.trade import Trade
 from qb_utilities.orders.order import Order
 from qb_utilities.constants.OrderCategory import OrderCategory
@@ -235,8 +236,9 @@ class OrderStateMonitor:
             self.live_orders_pool[order.order_id].enable_monitoring()
 
     def save(self, order):
-        if self.running_loop.is_running():
-            self.running_loop.create_task(self.db_saver_queue.put(order))
+        self.saveAsync(params=[order])
+        # if self.running_loop.is_running():
+        #     self.running_loop.create_task(self.db_saver_queue.put(order))
 
     async def run_order_handler(self):
         while True:
@@ -291,10 +293,20 @@ class OrderStateMonitor:
                     logging.error(f"Error saving order {order.order_id} in DB.")
                     continue
 
+    def saveAsync(self, params):
+        threading.Thread(target=self.__save_db, args=params).start()
+
+    def __save_db(self, order:Order):
+        try:
+            print("Order save - thread executed!!!!!")
+            order.save()
+        except Exception as err:
+            logging.error(f"Error saving order {order.order_id} in DB.")  
+
     async def run(self):
         await asyncio.gather(
             self.run_ticker_handler(),
             self.run_order_handler(),
             self.run_state_monitor(),
-            self.run_db_saver(),
+            # self.run_db_saver(),
         )
