@@ -236,7 +236,7 @@ class OrderStateMonitor:
             self.live_orders_pool[order.order_id].enable_monitoring()
 
     def save(self, order):
-        print("Order save - Initiated!!!!")
+        logging.error(f"Order save - Initiated!!!!")
         self.saveAsync(params=[order])
         # if self.running_loop.is_running():
         #     self.running_loop.create_task(self.db_saver_queue.put(order))
@@ -295,12 +295,12 @@ class OrderStateMonitor:
                     continue
 
     def saveAsync(self, params):
-        print("Order save - thread starting!!!!!")
+        logging.error(f"Order save - thread starting!!!!!")
         threading.Thread(target=self.__save_db, args=params).start()
 
     def __save_db(self, order:Order):
         try:
-            print("Order save - thread executed!!!!!")
+            logging.error(f"Order save - thread executed!!!!!")
             order.save()
         except Exception as err:
             logging.error(f"Error saving order {order.order_id} in DB.")  
