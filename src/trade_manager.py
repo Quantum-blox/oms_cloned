@@ -406,6 +406,9 @@ class TradeManager:
             # self.order_state_monitor.put(self.user, order, False)
             self.event_feeder({"ORDER": order.serialize()})
             self.logger.info(f"Modify order successful : {order.order_id}")
+            self.logger.info(f"Checking order data successful: {order} ")
+            self.logger.info(f"Checking order data successful: {vars(order)} ")
+
 
             # ####### DB UPDATE #########
             # order.save()
