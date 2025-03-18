@@ -141,6 +141,13 @@ class ZerodhaRequest:
                             order_updated = self.check_for_updates_in_order_status(order_current, order_previous, True)
                             result = OrderExecutionState.LIMIT_ORDER
 
+                    if (order_previous.order_status == OrderStatus.UPDATE):
+                        logging.info(f" checking limit order update  !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!")
+                        order_updated = self.check_for_updates_in_order_status(order_current, order_previous, True)
+
+
+
+
                     elif order_previous.order_status == OrderStatus.OPEN:
 
                         # This routine is written with an expectation that when an order in TRIGGER PENDING state is
