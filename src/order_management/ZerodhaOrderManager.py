@@ -167,6 +167,9 @@ class ZerodhaRequest:
                             str(order_previous.order_id)
                             + " Change in trigger price/change in order type"
                         )
+                        order_updated = self.check_for_updates_in_order_status(
+                            order_current, order_previous, False
+                        )
 
                 elif order_current.order_status in ZerodhaOrderManager.TERMINAL_STATES:
                     logging.warning(
