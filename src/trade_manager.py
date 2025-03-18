@@ -258,7 +258,9 @@ class TradeManager:
                 else:
                     self.logger.info(f"Order execution -  DO NOTHING STATE !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!! REVISIT THE ORDER FLOW")
 
+                self.logger.info(f"Checking order data successful - order_update_response_handler: {vars(order)} ")
                 self.event_feeder({"ORDER": order.serialize()})
+
                 # DB save order updates
                 self.order_state_monitor.save(order)
 
