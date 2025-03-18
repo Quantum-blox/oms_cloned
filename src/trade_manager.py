@@ -404,7 +404,7 @@ class TradeManager:
             # order.last_order_update_timestamp = Utils.getEpoch()
 
             # self.order_state_monitor.put(self.user, order, False)
-            self.event_feeder({"ORDER": order.serialize()})
+            #self.event_feeder({"ORDER": order.serialize()})
             self.logger.info(f"Modify order successful : {order.order_id}")
             self.logger.info(f"Checking order data successful: {order} ")
             self.logger.info(f"Checking order data successful: {vars(order)} ")
@@ -412,7 +412,7 @@ class TradeManager:
 
             # ####### DB UPDATE #########
             # order.save()
-            self.order_state_monitor.save(order)
+            #self.order_state_monitor.save(order)
         else:
             self.logger.error(f"Error in modifying an order")  # : {order.order_id}")
             self.event_feeder({"ORDER_ERROR": self.user_name  + " : " + response.message})
