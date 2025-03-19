@@ -166,7 +166,7 @@ class TradeManager:
                     if entry_order.order_status == OrderStatus.COMPLETE:
                         if sl_order != None and (sl_order.order_status == OrderStatus.OPEN or sl_order.order_status == OrderStatus.TRIGGER_PENDING):
                             self.logger.info(f"Sending SL order {sl_order.order_id} for completions")
-                            self.order_state_monitor.trigger_completion(sl_order)
+                            self.order_state_monitor.update_to_limit(sl_order)
                         if target_order != None and (target_order.order_status == OrderStatus.OPEN or target_order.order_status == OrderStatus.TRIGGER_PENDING):
                             self.logger.info(f"Sending TARGET order {target_order.order_id} for cancellation")
                             self.__cancel_order(target_order)
@@ -209,7 +209,7 @@ class TradeManager:
             if cancel_order.category == OrderCategory.SL_ORDER:
                 self.event_feeder({"ORDER_INFO": f"Trade {cancel_order.trade_id} is orphaned - SL ORDER CANCELLED - HIGH RISK"})
                 #self.__cancel_order(cancel_order)
-                self.order_state_monitor.trigger_completion(cancel_order)
+                self.order_state_monitor.update_to_limit(cancel_order)
             elif cancel_order.category == OrderCategory.TARGET_ORDER:
                 self.event_feeder({"ORDER_INFO": f"Trade {cancel_order.trade_id} is orphaned - TARGET ORDER CANCELLED FROM BROKER"})
                 self.__cancel_order(cancel_order)
