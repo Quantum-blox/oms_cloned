@@ -236,7 +236,9 @@ class OrderStateMonitor:
             self.live_orders_pool[order.order_id].enable_monitoring()
 
     def save(self, order):
-        self.saveAsync(params=[order])
+        #self.saveAsync(params=[order])
+        if self.running_loop.is_running():
+            self.running_loop.create_task(self.db_saver_queue.put(order))
 
     def saveAsync(self, params):
         logging.info(f"Order save - thread starting!!!!!")
@@ -292,7 +294,6 @@ class OrderStateMonitor:
                 )
                 continue
 
-    # This is redundant - can be removed
     async def run_db_saver(self):
         while True:
             order: Order = await self.db_saver_queue.get()
@@ -307,5 +308,6 @@ class OrderStateMonitor:
         await asyncio.gather(
             self.run_ticker_handler(),
             self.run_order_handler(),
-            self.run_state_monitor()
+            self.run_state_monitor(),
+            self.run_db_saver()
         )
