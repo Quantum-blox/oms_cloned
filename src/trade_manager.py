@@ -208,7 +208,8 @@ class TradeManager:
             self.logger.info(f"Cancelling only {cancel_order.category} order {cancel_order.order_id}") # Covers both SL & TARGET order                 
             if cancel_order.category == OrderCategory.SL_ORDER:
                 self.event_feeder({"ORDER_INFO": f"Trade {cancel_order.trade_id} is orphaned - SL ORDER CANCELLED - HIGH RISK"})
-                self.__cancel_order(cancel_order)
+                #self.__cancel_order(cancel_order)
+                self.order_state_monitor.trigger_completion(cancel_order)
             elif cancel_order.category == OrderCategory.TARGET_ORDER:
                 self.event_feeder({"ORDER_INFO": f"Trade {cancel_order.trade_id} is orphaned - TARGET ORDER CANCELLED FROM BROKER"})
                 self.__cancel_order(cancel_order)
