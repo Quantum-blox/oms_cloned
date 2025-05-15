@@ -1,6 +1,7 @@
 ARG ECR_URL=fell-back
+ARG BRANCH=latest
 
-FROM ${ECR_URL}/qb-live/base-utilities:latest
+FROM ${ECR_URL}/qb-live/base-utilities:${BRANCH}
 
 RUN mkdir /app
 
