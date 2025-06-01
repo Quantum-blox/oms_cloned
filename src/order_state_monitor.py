@@ -92,6 +92,9 @@ class OrderStateMonitor:
     def build_orders_history(self):
         ## There will be broker related issues in the future - NEED TO BE REFACTORED
         live_orders = Order.get_all_live_orders()
+        if not live_orders:
+            print('Live orders data is empty')
+            return None
 
         logging.warning(f"Total live orders {len(live_orders)}")        
         for idx, live_order in enumerate(live_orders):
