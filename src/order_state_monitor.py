@@ -36,7 +36,7 @@ class OrderState(object):
         self.enable_check = True
         self.order_timestamp = datetime.now()
         self.is_limit_order = is_limit_order
-
+    '''
     def waittime_passed_check(self, tokens):
         if tokens.__contains__(str(self.order.instrument_token)):
             tick_data = tokens[str(self.order.instrument_token)]
@@ -64,7 +64,33 @@ class OrderState(object):
 
         if self.order.order_status in TERMINAL_STATES:
             self.enable_check = False
+        '''
+    
+    def waittime_passed_check(self, tokens):
+        logging.warning("waittime_passed_check")
+        tick_data = tokens.get(str(self.order.instrument_token))
+        logging.warning("waittime_passed_check -> tick_data ->", str(tick_data))
+        if tick_data is None:
+            token_str = ", ".join(str(token) for token in tokens.keys())
+            logging.warning(f"{self.order.instrument_token} instrument-token NOT found!")     
+            logging.warning(f"Tokens present in OMS: {token_str}") 
 
+            # Temporarily disabling monitoring until tick arrives
+            self.enable_check = False
+            return
+        
+        # Tick is present
+        if self.is_limit_order:
+            self.user.getTradeManager().limit_order_handler(self.order, tick_data)
+        else:
+            logging.warning(f"LIMIT order {self.order.order_id} entered waittime check - skipped monitoring") 
+            delta = (datetime.now() - self.order_timestamp).total_seconds()
+            if delta > TRADE_STATE_OPEN_WAITTIME:
+                self.user.getTradeManager().order_waittime_passed(self.order, tick_data)
+                self.order_timestamp = datetime.now()
+
+        if self.order.order_status in TERMINAL_STATES:
+            self.enable_check = False
 
 class OrderStateMonitor:
     def __init__(
@@ -280,7 +306,7 @@ class OrderStateMonitor:
                 for instrument_token in self.orders_instrument_token:
                     for tick_item in data:
                         if str(tick_item["instrument_token"]) == instrument_token:
-                            # logging.info(f'Inserting tick data Key {instrument_token}')                            
+                            logging.info(f'run_ticker_handler -> Inserting tick data Key {instrument_token}')                   
                             self.orders_instrument_token[instrument_token] = tick_item
                             break
 
