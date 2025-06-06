@@ -38,33 +38,27 @@ class OrderState(object):
         self.is_limit_order = is_limit_order
     
     def waittime_passed_check(self, tokens):
+        logging.debug(f"waittime_passed_check -> Available tokens: {list(tokens.keys())}")
+        logging.debug(f"waittime_passed_check -> Order instrument_token: {self.order.instrument_token}")
         if tokens.__contains__(str(self.order.instrument_token)):
             logging.warning(f"{self.order.instrument_token} instrument-token found!")    
             tick_data = tokens[str(self.order.instrument_token)]
+            logging.debug(f"waittime_passed_check -> tick_data: {tick_data}")
         else:
             token_key = str(self.order.instrument_token)
             tick_data = tokens.get(token_key)
-            logging.warning("waittime_passed_check -> tick_data ->", str(tick_data))
+            logging.debug(f"waittime_passed_check -> tick_data: {tick_data}")
+            token_str = ''
             if not tick_data:  # Handles None or empty dict
-                token_str = ", ".join(str(token) for token in tokens.keys())
+                for token,_ in tokens.items():
+                    token_str += str(token) + ", "
                 logging.warning(f"{self.order.instrument_token} instrument-token NOT found!")     
                 logging.warning(f"Tokens present in OMS: {token_str}") 
 
                 # Temporarily disabling monitoring until tick arrives
                 self.enable_check = False
                 return
-            '''token_str = ""
-            for token,_ in tokens.items():
-                token_str += str(token) + ", "
-                
-            logging.warning(f"{self.order.instrument_token} intrument-token NOT found!")     
-            logging.warning(f"token are in OMS: {token_str}") 
-            
-            # THIS SHOULD BE REMOVED *************************************  BALA
-            self.enable_check = False
-            # THIS SHOULD BE REMOVED *************************************  BALA
-            return'''
-        
+                    
         if self.is_limit_order:
             self.user.getTradeManager().limit_order_handler(self.order, tick_data)
         else:
@@ -288,9 +282,12 @@ class OrderStateMonitor:
         while True:
             feed = await self.ticker_handler_queue.get()
             if feed != None:
+                logging.debug(f'run_ticker_handler -> Received feed: {feed}')
                 data = feed
                 for instrument_token in self.orders_instrument_token:
+                    logging.debug(f'run_ticker_handler -> Checking token: {instrument_token}')
                     for tick_item in data:
+                        logging.debug(f'run_ticker_handler -> Tick item: {tick_item}')
                         if str(tick_item["instrument_token"]) == instrument_token:
                             logging.info(f'run_ticker_handler -> Inserting tick data Key {instrument_token}')
                             self.orders_instrument_token[instrument_token] = tick_item
