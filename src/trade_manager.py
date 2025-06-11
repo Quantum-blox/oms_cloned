@@ -114,9 +114,12 @@ class TradeManager:
                 )
                 if sl_order != None:
                     # Hari-Review: We are updating the memory before the modification is successful.
+                    self.logger.error("SL_Order entry order found")
                     sl_order.price = trade.stop_loss
                     sl_order.order_type = trade.sl_order_type
                     self.__modify_order(trade, sl_order)
+                else:
+                    self.logger.error("SL_Order entry order not found")
             else:
                 self.logger.error("Error retrieving trade details from live_store")
 
