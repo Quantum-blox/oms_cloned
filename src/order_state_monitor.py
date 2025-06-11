@@ -277,17 +277,16 @@ class OrderStateMonitor:
                     if (not self.orders_instrument_token.__contains__(instrument_token) and instrument_token != "None"):
                         self.orders_instrument_token.setdefault(instrument_token, None)
                 
-
     async def run_ticker_handler(self):
         while True:
             feed = await self.ticker_handler_queue.get()
             if feed != None:
-                logging.debug(f'run_ticker_handler -> Received feed: {feed}')
+                # logging.debug(f'run_ticker_handler -> Received feed: {feed}')
                 data = feed
                 for instrument_token in self.orders_instrument_token:
-                    logging.debug(f'run_ticker_handler -> Checking token: {instrument_token}')
+                    # logging.debug(f'run_ticker_handler -> Checking token: {instrument_token}')
                     for tick_item in data:
-                        logging.debug(f'run_ticker_handler -> Tick item: {tick_item}')
+                        # logging.debug(f'run_ticker_handler -> Tick item: {tick_item}')
                         if str(tick_item["instrument_token"]) == instrument_token:
                             logging.info(f'run_ticker_handler -> Inserting tick data Key {instrument_token}')
                             self.orders_instrument_token[instrument_token] = tick_item
