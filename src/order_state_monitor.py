@@ -280,17 +280,29 @@ class OrderStateMonitor:
     async def run_ticker_handler(self):
         while True:
             feed = await self.ticker_handler_queue.get()
-            if feed != None:
-                # logging.debug(f'run_ticker_handler -> Received feed: {feed}')
+            if feed is not None:
                 data = feed
                 for instrument_token in self.orders_instrument_token:
-                    # logging.debug(f'run_ticker_handler -> Checking token: {instrument_token}')
-                    for tick_item in data:
-                        # logging.debug(f'run_ticker_handler -> Tick item: {tick_item}')
-                        if str(tick_item["instrument_token"]) == instrument_token:
-                            logging.info(f'run_ticker_handler -> Inserting tick data Key {instrument_token}')
-                            self.orders_instrument_token[instrument_token] = tick_item
-                            break
+                    print(instrument_token)
+                    token_int = int(instrument_token)  # Ensure key comparison works
+                    if token_int in data:
+                        self.orders_instrument_token[instrument_token] = data[token_int].get("ltp")
+                        print(f"Updated {instrument_token} -> LTP: {data[token_int].get('ltp')}")
+                
+    # async def run_ticker_handler(self):
+    #     while True:
+    #         feed = await self.ticker_handler_queue.get()
+    #         if feed != None:
+    #             # logging.debug(f'run_ticker_handler -> Received feed: {feed}')
+    #             data = feed
+    #             for instrument_token in self.orders_instrument_token:
+    #                 # logging.debug(f'run_ticker_handler -> Checking token: {instrument_token}')
+    #                 for tick_item in data:
+    #                     # logging.debug(f'run_ticker_handler -> Tick item: {tick_item}')
+    #                     if str(tick_item["instrument_token"]) == instrument_token:
+    #                         logging.info(f'run_ticker_handler -> Inserting tick data Key {instrument_token}')
+    #                         self.orders_instrument_token[instrument_token] = tick_item
+    #                         break
 
     async def run_state_monitor(self):
         while True:
