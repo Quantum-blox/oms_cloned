@@ -68,6 +68,7 @@ class ZerodhaRequest:
             )
             order = Order(oip)
             order.order_id = order_id
+            order.instrument_token = oip.instrument_token
             order.order_place_timestamp = Utils.getEpoch()
             order.last_order_update_timestamp = Utils.getEpoch()
             logging.warning(f"Order placed successfully, order_id = {order_id}")
