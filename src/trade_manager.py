@@ -486,7 +486,7 @@ class TradeManager:
         self.logger.info(self.user_name  + " : " + "Entering limit order handler : " + str(order.order_id))
         buy_check = lambda ltp, order_price: ltp <= order_price
         sell_check = lambda ltp, order_price: ltp >= order_price        
-        ltprice = tick_data["last_price"]
+        ltprice = tick_data["ltp"]
         
         if order.order_type == OrderType.LIMIT and ltprice != None:
             check = (buy_check if order.transaction_type == "BUY" else sell_check)                

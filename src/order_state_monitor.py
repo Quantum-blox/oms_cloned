@@ -283,10 +283,10 @@ class OrderStateMonitor:
             if feed is not None:
                 data = feed
                 for instrument_token in self.orders_instrument_token:
-                    print(instrument_token)
+                    print("Instrument Token in Run Ticker Handler", instrument_token)
                     token_int = int(instrument_token)  # Ensure key comparison works
                     if token_int in data:
-                        self.orders_instrument_token[instrument_token] = data[token_int].get("ltp")
+                        self.orders_instrument_token[instrument_token] = data[token_int]
                         print(f"Updated {instrument_token} -> LTP: {data[token_int].get('ltp')}")
                 
     # async def run_ticker_handler(self):
