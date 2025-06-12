@@ -266,17 +266,18 @@ class OrderStateMonitor:
             if feed != None:
                 data = feed                
                 (user_session, order) = data
-                print("run_order_handler -> order ", order)
+                print("run_order_handler -> order ", order.instrument_token)
                 if self.live_orders_pool.__contains__(order.order_id):                    
                     self.live_orders_pool[order.order_id].update(order)  # UPDATE
                     instrument_token = str(order.instrument_token)
                     if (not self.orders_instrument_token.__contains__(instrument_token) and instrument_token != "None"):
                         self.orders_instrument_token.setdefault(instrument_token, None)
                 else:
-                    print("run_order_handler -> New Order came")
+                    print("run_order_handler -> New Order came",order.instrument_token)
                     self.live_orders_pool.setdefault(order.order_id, OrderState(user_session, order))  # ADD
                     instrument_token = str(order.instrument_token)
-                    if (not self.orders_instrument_token.__contains__(instrument_token) and instrument_token != "None"):
+                    print("checking orders IT in it ", self.orders_instrument_token.__contains__(instrument_token))
+                    if ((not self.orders_instrument_token.__contains__(instrument_token)) and instrument_token != "None"):
                         print("Appending the new Instrument Token")
                         self.orders_instrument_token.setdefault(instrument_token, None)
                 print("run_order_handler self.orders_instrument_token ->", self.orders_instrument_token)
