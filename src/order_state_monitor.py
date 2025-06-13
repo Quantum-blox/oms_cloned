@@ -38,16 +38,16 @@ class OrderState(object):
         self.is_limit_order = is_limit_order
     
     def waittime_passed_check(self, tokens):
-        logging.debug(f"waittime_passed_check -> Available tokens: {list(tokens.keys())}")
-        logging.debug(f"waittime_passed_check -> Order instrument_token: {self.order.instrument_token}")
+        # logging.debug(f"waittime_passed_check -> Available tokens: {list(tokens.keys())}")
+        # logging.debug(f"waittime_passed_check -> Order instrument_token: {self.order.instrument_token}")
         if tokens.__contains__(str(self.order.instrument_token)):
-            logging.warning(f"{self.order.instrument_token} instrument-token found!")    
+            # logging.warning(f"{self.order.instrument_token} instrument-token found!")    
             tick_data = tokens[str(self.order.instrument_token)]
-            logging.debug(f"waittime_passed_check -> tick_data: {tick_data}")
+            # logging.debug(f"waittime_passed_check -> tick_data: {tick_data}")
         else:
             token_key = str(self.order.instrument_token)
             tick_data = tokens.get(token_key)
-            logging.debug(f"waittime_passed_check -> tick_data: {tick_data}")
+            # logging.debug(f"waittime_passed_check -> tick_data: {tick_data}")
             token_str = ''
             if not tick_data:  # Handles None or empty dict
                 for token,_ in tokens.items():
@@ -266,21 +266,16 @@ class OrderStateMonitor:
             if feed != None:
                 data = feed                
                 (user_session, order) = data
-                print("run_order_handler -> order ", order.instrument_token)
                 if self.live_orders_pool.__contains__(order.order_id):                    
                     self.live_orders_pool[order.order_id].update(order)  # UPDATE
                     instrument_token = str(order.instrument_token)
                     if (not self.orders_instrument_token.__contains__(instrument_token) and instrument_token != "None"):
                         self.orders_instrument_token.setdefault(instrument_token, None)
                 else:
-                    print("run_order_handler -> New Order came",order.instrument_token)
                     self.live_orders_pool.setdefault(order.order_id, OrderState(user_session, order))  # ADD
                     instrument_token = str(order.instrument_token)
-                    print("checking orders IT in it ", self.orders_instrument_token.__contains__(instrument_token))
                     if ((not self.orders_instrument_token.__contains__(instrument_token)) and instrument_token != "None"):
-                        print("Appending the new Instrument Token")
                         self.orders_instrument_token.setdefault(instrument_token, None)
-                print("run_order_handler self.orders_instrument_token ->", self.orders_instrument_token)
                 
     async def run_ticker_handler(self):
         while True:
@@ -288,11 +283,8 @@ class OrderStateMonitor:
             if feed is not None:
                 data = feed
                 for instrument_token in self.orders_instrument_token:                    
-                    print("Instrument Token in Run Ticker Handler", instrument_token,"  Data Feed ->", data)
-                    # token_str = instrument_token  # Ensure key comparison works
                     if instrument_token in data:
                         self.orders_instrument_token[instrument_token] = data[instrument_token]
-                        print(f"Updated {instrument_token} -> LTP: {data[instrument_token].get('ltp')}")
                     else:
                         print("run_ticker_handler: Token not found", instrument_token)
                 
