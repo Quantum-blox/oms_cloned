@@ -62,7 +62,7 @@ class ZerodhaRequest:
                 quantity=oip.qty,
                 price=oip.price,
                 trigger_price=oip.trigger_price,
-                product=self.kite_handle.PRODUCT_MIS,
+                product=oip.product_type,
                 order_type=self.convertToBrokerOrderType(oip.order_type),                
                 tag=(str(oip.category[0]) + str(oip.trade_id[-12:])),
             )
