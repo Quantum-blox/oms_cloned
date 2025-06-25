@@ -192,15 +192,18 @@ class OrderStateMonitor:
             if (
                 live_order.trade_id == trade_id
                 and live_order.user_id == user_id
-                and live_order.category == category
             ):
-                if live_order.category == OrderCategory.SL_ORDER:
-                    logging.debug(f"[get_order] Found matching SL order: {live_order}")
-                return copy.deepcopy(live_order)
+                if live_order.category == category:
+                    logging.debug(f"Found matching category : {live_order.category}")
+                    return copy.deepcopy(live_order)
+                else:
+                    logging.debug(f"Not Found matching category : {live_order.category}")
+
+
 
         # Only print when SL_ORDER was requested but not found
-        if category == OrderCategory.SL_ORDER:
-            logging.warning(f"[get_order] No SL_ORDER found for trade_id={trade_id}, user_id={user_id}")
+        # if category == OrderCategory.SL_ORDER:
+        #     logging.warning(f"[get_order] No SL_ORDER found for trade_id={trade_id}, user_id={user_id}")
         return None
                                                                                                                     
 
