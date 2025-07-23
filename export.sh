@@ -1,0 +1,7 @@
+export VISEN_DATABASE_USERNAME=algo_dev
+export VISEN_DATABASE_PASSWORD=Alg554OOP4ssedf
+export VISEN_DATABASE_HOST=algoapp.visenai.io
+export VISEN_DATABASE_NAME=algo_dev_db
+export VISEN_DATABASE_PORT=5432
+export KAFKA_URL=localhost:9092
+
