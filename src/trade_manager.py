@@ -13,6 +13,7 @@ from qb_utilities.orders.order_input_params import OrderInputParams
 from qb_utilities.orders.order_modify_params import OrderModifyParams
 from qb_utilities.pubsub.subscriber import subscribe
 from qb_utilities.pubsub.subscriber_oms_strategy import Subscriber
+from qb_utilities.trade_manager.trade_handle import TradeHandle
 from qb_utilities.trade.trade import Trade
 from qb_utilities.utils.utils import Utils
 from qb_utilities.logger import log
@@ -336,9 +337,10 @@ class TradeManager:
         #     # TODO : Check if the entry is matching the intraday execution range
         #     # https://support.zerodha.com/category/trading-and-markets/margin-leverage-and-product-and-order-types/articles/what-is-f-o-execution-range-and-why-do-some-open-orders-outside-f-o-execution-range-get-cancelled
         #     pass
-        oip.trigger_price = self.__get_trigger_price(
-            oip.price, oip.direction, oip.order_type, oip.isFnO
-        )
+        # oip.trigger_price = self.__get_trigger_price(
+        #     oip.price, oip.direction, oip.order_type, oip.isFnO
+        # )
+        oip.trigger_price = trade.trigger_price
         self.order_manager.placeOrder(oip, self.__place_order_response_handler)  # ASYNC
 
     def __place_order_response_handler(self, response: OrderResponse):
@@ -399,9 +401,10 @@ class TradeManager:
         #    this logic assumes the same trade quantity from previous order in history.
 
         _omp.newQty = int(order.quantity)
-        _omp.newTriggerPrice = self.__get_trigger_price(
-            _omp.newPrice, direction, _omp.newOrderType, is_fno
-        )
+        # _omp.newTriggerPrice = self.__get_trigger_price(
+        #     _omp.newPrice, direction, _omp.newOrderType, is_fno
+        # )
+        _omp.newTriggerPrice = TradeHandle.get_trigger_price(_omp.newPrice, direction, is_fno)
 
         # if _omp.newOrderType == OrderType.LIMIT:
         #     # TODO : Check if the entry is matching the intraday execution range
@@ -510,33 +513,33 @@ class TradeManager:
     def __reverse_trade_direction(direction):
         return Direction.LONG if direction == Direction.SHORT else Direction.SHORT
 
-    def __get_trigger_price(self, price, direction, order_type, is_fno=True):
-        trigger_price = float(0.0)
-        # Trigger price is only for SL-L & SL-M orders. Market & Limit orders has only price.
-        if order_type == OrderType.SL_LIMIT:  # Stoploss-limit order
-            if is_fno == True:
-                limit_pct = self.range_options  # SL_L_RANGE_OPTIONS
-            # elif oip.is_futures == True:
-            #    limit_pct = self.range_futures #SL_L_RANGE_FUTURES
-            else:
-                limit_pct = self.range_others  # SL_L_RANGE_OTHERS
+    # def __get_trigger_price(self, price, direction, order_type, is_fno=True):
+    #     trigger_price = float(0.0)
+    #     # Trigger price is only for SL-L & SL-M orders. Market & Limit orders has only price.
+    #     if order_type == OrderType.SL_LIMIT:  # Stoploss-limit order
+    #         if is_fno == True:
+    #             limit_pct = self.range_options  # SL_L_RANGE_OPTIONS
+    #         # elif oip.is_futures == True:
+    #         #    limit_pct = self.range_futures #SL_L_RANGE_FUTURES
+    #         else:
+    #             limit_pct = self.range_others  # SL_L_RANGE_OTHERS
 
-            trigger_range = price * (limit_pct / 100)
-            trigger_price = (
-                (price - trigger_range)
-                if direction == Direction.LONG
-                else (price + trigger_range)
-            )
-        elif order_type == OrderType.SL_MARKET:  # Stoploss-market order
-            trigger_price = price
+    #         trigger_range = price * (limit_pct / 100)
+    #         trigger_price = (
+    #             (price - trigger_range)
+    #             if direction == Direction.LONG
+    #             else (price + trigger_range)
+    #         )
+    #     elif order_type == OrderType.SL_MARKET:  # Stoploss-market order
+    #         trigger_price = price
 
-        return self.__get_rounddown_value_of_tick(trigger_price, 0.05)
+    #     return self.__get_rounddown_value_of_tick(trigger_price, 0.05)
 
-    def __get_rounddown_value_of_tick(self, price, tick_size):
-        if price % tick_size == 0:
-            return price
-        else:
-            return (price // tick_size) * tick_size
+    # def __get_rounddown_value_of_tick(self, price, tick_size):
+    #     if price % tick_size == 0:
+    #         return price
+    #     else:
+    #         return (price // tick_size) * tick_size
 
     def __get_roundup_value_of_tick(self, price, tick_size):
         if price % tick_size == 0:
