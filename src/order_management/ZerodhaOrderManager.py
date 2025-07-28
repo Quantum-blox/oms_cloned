@@ -62,12 +62,13 @@ class ZerodhaRequest:
                 quantity=oip.qty,
                 price=oip.price,
                 trigger_price=oip.trigger_price,
-                product=self.kite_handle.PRODUCT_MIS,
+                product=oip.product_type,
                 order_type=self.convertToBrokerOrderType(oip.order_type),                
                 tag=(str(oip.category[0]) + str(oip.trade_id[-12:])),
             )
             order = Order(oip)
             order.order_id = order_id
+            order.instrument_token = oip.instrument_token
             order.order_place_timestamp = Utils.getEpoch()
             order.last_order_update_timestamp = Utils.getEpoch()
             logging.warning(f"Order placed successfully, order_id = {order_id}")

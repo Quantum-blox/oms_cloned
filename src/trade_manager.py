@@ -96,6 +96,7 @@ class TradeManager:
         elif msg.msg_type == Msg.UPDATE_STOPLOSS:
             trade = Trade()
             trade.load_from_dict(msg.trade)
+            self.logger.debug(f"[handle_order_events] Loaded UPDATE_STOPLOSS: {trade.__dict__}")
             self.order_state_monitor.update_trade(
                 trade
             )  # Updating trade into live_store
@@ -107,16 +108,26 @@ class TradeManager:
             )
 
             if trade != None:
-
                 trade_id = trade.trade_id
+                print("STOP_LOSS UPDATE -> Trade id: ", trade_id)
+                print("STOP_LOSS UPDATE -> self.user_id: ", self.user_id)
+                print("STOP_LOSS UPDATE -> OrderCategory.SL_ORDER: ", OrderCategory.SL_ORDER)
                 sl_order = self.order_state_monitor.get_order(
                     trade_id, self.user_id, OrderCategory.SL_ORDER
                 )
                 if sl_order != None:
                     # Hari-Review: We are updating the memory before the modification is successful.
+                    self.logger.error("SL_Order entry order found")
                     sl_order.price = trade.stop_loss
                     sl_order.order_type = trade.sl_order_type
                     self.__modify_order(trade, sl_order)
+                else:
+                    self.logger.error("SL_Order entry order not found")
+                    self.logger.warning(f"[handle_order_events] SL_Order not found for trade_id={trade.trade_id}.")
+                    if trade.has_stoploss:
+                        self.logger.warning(f"[handle_order_events] Trade has stoploss. Placing new SL_ORDER.")
+                    else:
+                        self.logger.warning(f"[handle_order_events] Trade does not have stoploss. Skipping SL_ORDER.")
             else:
                 self.logger.error("Error retrieving trade details from live_store")
 
@@ -294,6 +305,7 @@ class TradeManager:
             self.user.getId(),
             trade.trade_id,
             trade.strategy_id,
+            trade.trading_token,
         )
         oip.isFnO = trade.is_futures or trade.is_options
 
@@ -483,7 +495,7 @@ class TradeManager:
         self.logger.info(self.user_name  + " : " + "Entering limit order handler : " + str(order.order_id))
         buy_check = lambda ltp, order_price: ltp <= order_price
         sell_check = lambda ltp, order_price: ltp >= order_price        
-        ltprice = tick_data["last_price"]
+        ltprice = tick_data["ltp"]
         
         if order.order_type == OrderType.LIMIT and ltprice != None:
             check = (buy_check if order.transaction_type == "BUY" else sell_check)                

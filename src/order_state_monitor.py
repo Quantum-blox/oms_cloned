@@ -36,23 +36,29 @@ class OrderState(object):
         self.enable_check = True
         self.order_timestamp = datetime.now()
         self.is_limit_order = is_limit_order
-
+    
     def waittime_passed_check(self, tokens):
+        # logging.debug(f"waittime_passed_check -> Available tokens: {list(tokens.keys())}")
+        # logging.debug(f"waittime_passed_check -> Order instrument_token: {self.order.instrument_token}")
         if tokens.__contains__(str(self.order.instrument_token)):
+            # logging.warning(f"{self.order.instrument_token} instrument-token found!")    
             tick_data = tokens[str(self.order.instrument_token)]
+            # logging.debug(f"waittime_passed_check -> tick_data: {tick_data}")
         else:
-            token_str = ""
-            for token,_ in tokens.items():
-                token_str += str(token) + ", "
-                
-            logging.warning(f"{self.order.instrument_token} intrument-token NOT found!")     
-            logging.warning(f"token are in OMS: {token_str}") 
-            
-            # THIS SHOULD BE REMOVED *************************************  BALA
-            self.enable_check = False
-            # THIS SHOULD BE REMOVED *************************************  BALA
-            return
-        
+            token_key = str(self.order.instrument_token)
+            tick_data = tokens.get(token_key)
+            # logging.debug(f"waittime_passed_check -> tick_data: {tick_data}")
+            token_str = ''
+            if not tick_data:  # Handles None or empty dict
+                for token,_ in tokens.items():
+                    token_str += str(token) + ", "
+                logging.warning(f"{self.order.instrument_token} instrument-token NOT found!")     
+                logging.warning(f"Tokens present in OMS: {token_str}") 
+
+                # Temporarily disabling monitoring until tick arrives
+                self.enable_check = False
+                return
+                    
         if self.is_limit_order:
             self.user.getTradeManager().limit_order_handler(self.order, tick_data)
         else:
@@ -92,6 +98,9 @@ class OrderStateMonitor:
     def build_orders_history(self):
         ## There will be broker related issues in the future - NEED TO BE REFACTORED
         live_orders = Order.get_all_live_orders()
+        if not live_orders:
+            print('Live orders data is empty')
+            return None
 
         logging.warning(f"Total live orders {len(live_orders)}")        
         for idx, live_order in enumerate(live_orders):
@@ -174,19 +183,49 @@ class OrderStateMonitor:
         return self.live_orders_pool.__contains__(order.order_id)
 
     def get_order(self, trade_id, user_id, category: OrderCategory):
-        # logging.info(f"trade_id {trade_id} user_id {user_id} category {category}")
+        logging.info(f"get_order -> trade_id {trade_id} user_id {user_id} category {category}")
+        
         for id, order_state in self.live_orders_pool.items():
             live_order: Order = order_state.order
-            # logging.info(
-            #     f"trade_id {live_order.trade_id} user_id {live_order.user_id} category {live_order.category}"
-            # )
+            logging.debug(f"[get_order] Checking order id={id} -> trade_id={live_order.trade_id}, user_id={live_order.user_id}, category={live_order.category}")
+            print("Order Category", live_order.category)
             if (
                 live_order.trade_id == trade_id
                 and live_order.user_id == user_id
-                and live_order.category == category
             ):
-                return copy.deepcopy(live_order)
+                if live_order.category == category:
+                    logging.debug(f"Found matching category : {live_order.category}")
+                    return copy.deepcopy(live_order)
+                else:
+                    logging.debug(f"Not Found matching category : {live_order.category}")
+
+
+
+        # Only print when SL_ORDER was requested but not found
+        # if category == OrderCategory.SL_ORDER:
+        #     logging.warning(f"[get_order] No SL_ORDER found for trade_id={trade_id}, user_id={user_id}")
         return None
+                                                                                                                    
+
+    # def get_order(self, trade_id, user_id, category: OrderCategory):
+    #     logging.info(f"get_order -> trade_id {trade_id} user_id {user_id} category {category}")
+    #     for id, order_state in self.live_orders_pool.items():
+    #         live_order: Order = order_state.order
+    #         # logging.info(
+    #         #     f"trade_id {live_order.trade_id} user_id {live_order.user_id} category {live_order.category}"
+    #         # )
+    #         logging.debug(f"[get_order] Checking order id={id} -> trade_id={live_order.trade_id}, user_id={live_order.user_id}, category={live_order.category}")
+    #         if (
+    #             live_order.trade_id == trade_id
+    #             and live_order.user_id == user_id
+    #             and live_order.category == category
+    #         ):
+    #             if live_order.category == OrderCategory.SL_ORDER:
+    #                 logging.debug(f"[get_order] Found matching order: {live_order}")
+    #             return copy.deepcopy(live_order)
+    #     if live_order.category == OrderCategory.SL_ORDER:
+    #         print("In Get Order Returning none for SL order")
+    #     return None
     
     def get_order_by_id(self, order_id):
         if self.live_orders_pool.__contains__(order_id):
@@ -257,7 +296,7 @@ class OrderStateMonitor:
             if feed != None:
                 data = feed                
                 (user_session, order) = data
-                if self.live_orders_pool.__contains__(order.order_id):
+                if self.live_orders_pool.__contains__(order.order_id):                    
                     self.live_orders_pool[order.order_id].update(order)  # UPDATE
                     instrument_token = str(order.instrument_token)
                     if (not self.orders_instrument_token.__contains__(instrument_token) and instrument_token != "None"):
@@ -265,21 +304,34 @@ class OrderStateMonitor:
                 else:
                     self.live_orders_pool.setdefault(order.order_id, OrderState(user_session, order))  # ADD
                     instrument_token = str(order.instrument_token)
-                    if (not self.orders_instrument_token.__contains__(instrument_token) and instrument_token != "None"):
+                    if ((not self.orders_instrument_token.__contains__(instrument_token)) and instrument_token != "None"):
                         self.orders_instrument_token.setdefault(instrument_token, None)
-
-
+                
     async def run_ticker_handler(self):
         while True:
             feed = await self.ticker_handler_queue.get()
-            if feed != None:
+            if feed is not None:
                 data = feed
-                for instrument_token in self.orders_instrument_token:
-                    for tick_item in data:
-                        if str(tick_item["instrument_token"]) == instrument_token:
-                            # logging.info(f'Inserting tick data Key {instrument_token}')                            
-                            self.orders_instrument_token[instrument_token] = tick_item
-                            break
+                for instrument_token in self.orders_instrument_token:                    
+                    if instrument_token in data:
+                        self.orders_instrument_token[instrument_token] = data[instrument_token]
+                    else:
+                        print("run_ticker_handler: Token not found", instrument_token)
+                
+    # async def run_ticker_handler(self):
+    #     while True:
+    #         feed = await self.ticker_handler_queue.get()
+    #         if feed != None:
+    #             # logging.debug(f'run_ticker_handler -> Received feed: {feed}')
+    #             data = feed
+    #             for instrument_token in self.orders_instrument_token:
+    #                 # logging.debug(f'run_ticker_handler -> Checking token: {instrument_token}')
+    #                 for tick_item in data:
+    #                     # logging.debug(f'run_ticker_handler -> Tick item: {tick_item}')
+    #                     if str(tick_item["instrument_token"]) == instrument_token:
+    #                         logging.info(f'run_ticker_handler -> Inserting tick data Key {instrument_token}')
+    #                         self.orders_instrument_token[instrument_token] = tick_item
+    #                         break
 
     async def run_state_monitor(self):
         while True:
