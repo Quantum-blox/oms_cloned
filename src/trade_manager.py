@@ -13,6 +13,7 @@ from qb_utilities.orders.order_input_params import OrderInputParams
 from qb_utilities.orders.order_modify_params import OrderModifyParams
 from qb_utilities.pubsub.subscriber import subscribe
 from qb_utilities.pubsub.subscriber_oms_strategy import Subscriber
+from qb_utilities.trade_manager.trade_handle import TradeHandle
 from qb_utilities.trade.trade import Trade
 from qb_utilities.utils.utils import Utils
 from qb_utilities.logger import log
@@ -336,8 +337,8 @@ class TradeManager:
         #     # TODO : Check if the entry is matching the intraday execution range
         #     # https://support.zerodha.com/category/trading-and-markets/margin-leverage-and-product-and-order-types/articles/what-is-f-o-execution-range-and-why-do-some-open-orders-outside-f-o-execution-range-get-cancelled
         #     pass
-        oip.trigger_price = self.__get_trigger_price(
-            oip.price, oip.direction, oip.order_type, oip.isFnO
+        oip.trigger_price = self.__get_trigger_price( 
+            trade.trigger_percentage, oip.price, oip.direction, oip.order_type
         )
         self.order_manager.placeOrder(oip, self.__place_order_response_handler)  # ASYNC
 
@@ -377,9 +378,9 @@ class TradeManager:
 
         _omp = OrderModifyParams()
 
-        is_fno = (
-            True if (trade.is_futures == True or trade.is_options == True) else False
-        )
+        # is_fno = (
+        #     True if (trade.is_futures == True or trade.is_options == True) else False
+        # )
         if order.category == OrderCategory.ENTRY_ORDER:
             _omp.newOrderType = trade.entry_order_type
             _omp.newPrice = trade.entry
@@ -400,8 +401,9 @@ class TradeManager:
 
         _omp.newQty = int(order.quantity)
         _omp.newTriggerPrice = self.__get_trigger_price(
-            _omp.newPrice, direction, _omp.newOrderType, is_fno
+            trade.trigger_percentage, _omp.newPrice, direction, _omp.newOrderType
         )
+        #_omp.newTriggerPrice = TradeHandle.get_trigger_price(_omp.newPrice, direction, is_fno)
 
         # if _omp.newOrderType == OrderType.LIMIT:
         #     # TODO : Check if the entry is matching the intraday execution range
@@ -510,18 +512,11 @@ class TradeManager:
     def __reverse_trade_direction(direction):
         return Direction.LONG if direction == Direction.SHORT else Direction.SHORT
 
-    def __get_trigger_price(self, price, direction, order_type, is_fno=True):
+    def __get_trigger_price(self, trigger_percentage, price, direction, order_type):
         trigger_price = float(0.0)
         # Trigger price is only for SL-L & SL-M orders. Market & Limit orders has only price.
         if order_type == OrderType.SL_LIMIT:  # Stoploss-limit order
-            if is_fno == True:
-                limit_pct = self.range_options  # SL_L_RANGE_OPTIONS
-            # elif oip.is_futures == True:
-            #    limit_pct = self.range_futures #SL_L_RANGE_FUTURES
-            else:
-                limit_pct = self.range_others  # SL_L_RANGE_OTHERS
-
-            trigger_range = price * (limit_pct / 100)
+            trigger_range = price * (trigger_percentage / 100)
             trigger_price = (
                 (price - trigger_range)
                 if direction == Direction.LONG
@@ -530,13 +525,22 @@ class TradeManager:
         elif order_type == OrderType.SL_MARKET:  # Stoploss-market order
             trigger_price = price
 
-        return self.__get_rounddown_value_of_tick(trigger_price, 0.05)
+        return self.__get_rounddown_value_of_tick(trigger_price)
 
-    def __get_rounddown_value_of_tick(self, price, tick_size):
+    
+    def __get_rounddown_value_of_tick(price):
+        if price <= 15000:
+            tick_size = 0.05
+        elif price <= 30000:
+            tick_size = 0.10
+        else:
+            tick_size = 0.20
+
         if price % tick_size == 0:
             return price
         else:
             return (price // tick_size) * tick_size
+    
 
     def __get_roundup_value_of_tick(self, price, tick_size):
         if price % tick_size == 0:
