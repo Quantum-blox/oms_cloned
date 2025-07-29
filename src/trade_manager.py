@@ -528,7 +528,7 @@ class TradeManager:
         return self.__get_rounddown_value_of_tick(trigger_price)
 
     
-    def __get_rounddown_value_of_tick(price):
+    def __get_rounddown_value_of_tick(self,price):
         if price <= 15000:
             tick_size = 0.05
         elif price <= 30000:
