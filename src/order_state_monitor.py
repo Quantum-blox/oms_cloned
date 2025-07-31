@@ -151,6 +151,7 @@ class OrderStateMonitor:
                 for tid, trade in self.live_trades_pool.items():
                     catgery_id = data["tag"][0] if data["tag"] != None else ""
                     trade_id = data["tag"][-12:] if data["tag"] != None else ""
+                    limit_order_force_fill = data["tag"][1] if data["tag"] != None else ""
                     if tid[-12:] == trade_id:
                         curent_order = Order()
                         curent_order.load_from_dict(data)
@@ -167,6 +168,9 @@ class OrderStateMonitor:
                             curent_order.order_id,
                             OrderState(user_session, curent_order),
                         )  # ADD
+                        if limit_order_force_fill== 'F':
+                            self.enable_limit_order_monitoring(curent_order)  # Enable monitoring for new order
+                            
                         instrument_token = str(curent_order.instrument_token)
                         if not self.orders_instrument_token.__contains__(instrument_token):
                             self.orders_instrument_token.setdefault(
@@ -303,6 +307,8 @@ class OrderStateMonitor:
                         self.orders_instrument_token.setdefault(instrument_token, None)
                 else:
                     self.live_orders_pool.setdefault(order.order_id, OrderState(user_session, order))  # ADD
+                    if order.tag[1]== 'F':
+                        self.enable_limit_order_monitoring(order)  # Enable monitoring for new order
                     instrument_token = str(order.instrument_token)
                     if ((not self.orders_instrument_token.__contains__(instrument_token)) and instrument_token != "None"):
                         self.orders_instrument_token.setdefault(instrument_token, None)

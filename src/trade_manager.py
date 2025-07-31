@@ -307,6 +307,7 @@ class TradeManager:
             trade.trade_id,
             trade.strategy_id,
             trade.trading_token,
+            trade.force_fill,
         )
         oip.isFnO = trade.is_futures or trade.is_options
 

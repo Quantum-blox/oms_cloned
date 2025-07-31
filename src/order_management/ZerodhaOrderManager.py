@@ -64,7 +64,11 @@ class ZerodhaRequest:
                 trigger_price=oip.trigger_price,
                 product=oip.product_type,
                 order_type=self.convertToBrokerOrderType(oip.order_type),                
-                tag=(str(oip.category[0]) + str(oip.trade_id[-12:])),
+                #tag=(str(oip.category[0]) + str(oip.trade_id[-12:])),
+                tag = (str(oip.category[0]) + ("F" if getattr(oip, "force_fill_limit_order", False) else "") + str(oip.trade_id[-12:])
+)
+
+                
             )
             order = Order(oip)
             order.order_id = order_id
