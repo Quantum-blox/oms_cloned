@@ -168,8 +168,8 @@ class OrderStateMonitor:
                             curent_order.order_id,
                             OrderState(user_session, curent_order),
                         )  # ADD
-                        if limit_order_force_fill== 'F':
-                            self.enable_limit_order_monitoring(curent_order)  # Enable monitoring for new order
+                        if limit_order_force_fill== 'F' and catgery_id == 'e' and curent_order.order_type == OrderType.LIMIT:
+                            self.move_limit_order_waittime_check(curent_order)  # Enable monitoring for new order
                             
                         instrument_token = str(curent_order.instrument_token)
                         if not self.orders_instrument_token.__contains__(instrument_token):
@@ -307,8 +307,9 @@ class OrderStateMonitor:
                         self.orders_instrument_token.setdefault(instrument_token, None)
                 else:
                     self.live_orders_pool.setdefault(order.order_id, OrderState(user_session, order))  # ADD
-                    if order.tag[1]== 'F':
-                        self.enable_limit_order_monitoring(order)  # Enable monitoring for new order
+                    if order is not None and order.category==OrderCategory.ENTRY_ORDER and order.order_type == OrderType.LIMIT:
+                        if order.tag[1]== 'F':
+                            self.move_limit_order_waittime_check(order)  # Enable monitoring for new order
                     instrument_token = str(order.instrument_token)
                     if ((not self.orders_instrument_token.__contains__(instrument_token)) and instrument_token != "None"):
                         self.orders_instrument_token.setdefault(instrument_token, None)

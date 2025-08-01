@@ -54,6 +54,7 @@ class ZerodhaRequest:
         logging.warning("ZERODHA : Going to place order with params %s", oip)
         logging.info(f"#### {self.kite_handle} ####")
         try:
+            tag = (str(oip.category[0]) + ("F" if getattr(oip, "force_fill_limit_order", False) else "") + str(oip.trade_id[-12:]))
             order_id = self.kite_handle.place_order(
                 variety=self.kite_handle.VARIETY_REGULAR,
                 exchange=self.kite_handle.EXCHANGE_NFO,  # if oip.isFnO == True else self.kite_handle.EXCHANGE_NSE,
@@ -65,16 +66,15 @@ class ZerodhaRequest:
                 product=oip.product_type,
                 order_type=self.convertToBrokerOrderType(oip.order_type),                
                 #tag=(str(oip.category[0]) + str(oip.trade_id[-12:])),
-                tag = (str(oip.category[0]) + ("F" if getattr(oip, "force_fill_limit_order", False) else "") + str(oip.trade_id[-12:])
-)
-
-                
+                tag= tag
             )
+            
             order = Order(oip)
             order.order_id = order_id
             order.instrument_token = oip.instrument_token
             order.order_place_timestamp = Utils.getEpoch()
             order.last_order_update_timestamp = Utils.getEpoch()
+            order.tag = tag 
             logging.warning(f"Order placed successfully, order_id = {order_id}")
 
             if self.callback != None:

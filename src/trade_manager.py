@@ -265,7 +265,8 @@ class TradeManager:
                     self.order_state_monitor.update_to_market(order)
                 elif (response.result == OrderExecutionState.LIMIT_ORDER):
                     self.logger.info(f"The order {order.order_id} is a LIMIT ORDER so follow limit order excution flow..")
-                    self.order_state_monitor.enable_limit_order_monitoring(order)
+                    if order.tag[1]!='F':
+                        self.order_state_monitor.enable_limit_order_monitoring(order)
                 elif (response.result == OrderExecutionState.MARKET_ORDER):
                     self.logger.info(f"The order {order.order_id} is a MARKET ORDER so do nothing")
                 else:
@@ -497,7 +498,7 @@ class TradeManager:
     def limit_order_handler(self, order: Order, tick_data):
         self.logger.info(self.user_name  + " : " + "Entering limit order handler : " + str(order.order_id))
         buy_check = lambda ltp, order_price: ltp <= order_price
-        sell_check = lambda ltp, order_price: ltp >= order_price        
+        sell_check = lambda ltp, order_price: ltp >= order_price
         ltprice = tick_data["ltp"]
         
         if order.order_type == OrderType.LIMIT and ltprice != None:
