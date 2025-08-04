@@ -54,7 +54,7 @@ class ZerodhaRequest:
         logging.warning("ZERODHA : Going to place order with params %s", oip)
         logging.info(f"#### {self.kite_handle} ####")
         try:
-            tag = (str(oip.category[0]) + ("F" if getattr(oip, "force_fill_limit_order", False) else "") + str(oip.trade_id[-12:]))
+            tag = (str(oip.category[0]) + ("F" if getattr(oip, "force_fill_limit_order", False) else "N") + str(oip.trade_id[-12:]))
             order_id = self.kite_handle.place_order(
                 variety=self.kite_handle.VARIETY_REGULAR,
                 exchange=self.kite_handle.EXCHANGE_NFO,  # if oip.isFnO == True else self.kite_handle.EXCHANGE_NSE,
