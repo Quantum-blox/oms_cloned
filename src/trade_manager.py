@@ -539,9 +539,11 @@ class TradeManager:
             tick_size = 0.20
 
         if price % tick_size == 0:
-            return price
+            return round(price, 2)
+
         else:
-            return (price // tick_size) * tick_size
+            rounded = (price // tick_size) * tick_size
+            return round(rounded, 2)  
     
 
     def __get_roundup_value_of_tick(self, price, tick_size):
