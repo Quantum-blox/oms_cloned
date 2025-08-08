@@ -296,6 +296,7 @@ class TradeManager:
                     f"[{order_id}] pending_lock held for {wait_time_ms:.2f} ms before acquiring in __process_order_update"
                 )
             if not self.order_state_monitor.is_order_exist(order_id):
+                self.logger.info(f"Adding pending update for order_id: {order_id}")
                 self.pending_updates[order_id].append(data)
                 return
 
@@ -446,7 +447,7 @@ class TradeManager:
                     self.event_feeder({"ORDER": order.serialize()})
                     self.__flush_pending_updates(order.order_id)
                 else:
-                    self.logger.info("Order Already exist :  %s", order.order_id)
+                    self.logger.error("Order Already exist :  %s", order.order_id)
 
                 self.logger.info(
                     "Execute trade successful for trade %s",
@@ -463,10 +464,12 @@ class TradeManager:
         with self.pending_lock:
             if order_id not in self.pending_updates:
                 return
+            self.logger.info(f"Flushing pending updates for order_id: {order_id}")
             updates = self.pending_updates.pop(order_id)
 
             while updates:
                 update_data = updates.popleft()
+                self.logger.info(f"Processing pending update: {update_data}")
                 current_order, prev_order = (
                     self.order_state_monitor.build_current_previous_orders(
                         self.user, update_data
