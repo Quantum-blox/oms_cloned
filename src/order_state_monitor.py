@@ -150,8 +150,10 @@ class OrderStateMonitor:
 
         return None, None
 
-    def is_order_exist(self, order: Order):
-        return self.live_orders_pool.__contains__(order.order_id)
+    def is_order_exist(self, order):
+        if isinstance(order, str):
+            return order in self.live_orders_pool
+        return order.order_id in self.live_orders_pool
 
     def get_order(self, trade_id, user_id, category: OrderCategory):
         logging.info(
